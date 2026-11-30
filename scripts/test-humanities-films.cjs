@@ -47,6 +47,7 @@ vm.runInNewContext(read('data/content.js'), {
 const content = contentModule.exports;
 let entitlementReads = 0;
 const dependencies = {
+  '../../utils/audio-player': require('./helpers/background-audio.cjs').loadPlayer(wx),
   '../../data/content': content, '../../utils/i18n': i18n,
   '../../utils/paid-content': { fetchEntitlements(cb) { entitlementReads++; cb(true, { member: true, unlockedVideos: [] }); } },
   '../../utils/guide-video': require('../utils/guide-video'),

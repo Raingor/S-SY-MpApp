@@ -182,7 +182,8 @@ MpApp/
 
 - 服务端需确认 `/api/leads` 的字段校验、鉴权与生产返回格式（应返回 JSON 或 204），并在微信后台配置 request 合法域名。
 - 服务端需提供完整的 `/api/content` 契约（含 `countries` / `guides`），否则小程序会提示内容服务不可用。
-- 景点知识库的真实音频、付费内容、支付与会员权限尚未接入；当前仅展示免费预览和明确的功能占位提示。
+- 音频已使用统一后台播放器并保存断点；完整播放仍由服务端 access 与有效年会员共同授权。后台能力需微信正式版审核，锁屏续播及试听实际裁剪须完成真机/资源验收，详见 [后台音频与断点续播](docs/audio-background-resume.md)。
+- 本地全量回归使用 `node scripts/run-tests.cjs`；逐个运行所有 `scripts/test-*.cjs`，测试进程内处理上级目录 ESM 配置，不访问真实媒体或执行支付。
 - 真实顾问头像与微信二维码（替换 `assets/images/misc/`）。
 - 后续迭代：搜索结果页、旅行工具页、深色模式。
 
@@ -199,7 +200,7 @@ MpApp/
 
 **`.gitignore` 与打包排除是两套独立机制**：`.gitignore` 只影响 Git 提交，微信开发者工具打包依据的是 `project.config.json` 的 `packOptions.ignore`。两者需各自维护。
 
-- `packOptions.ignore` 已排除 `scripts/`、`.kilo/`、`.pi/`、`.gitignore`、`README.md`、`env.md`、`project.private.config.json`。新增开发用目录时必须同步加到这里，否则会被打进主包导致上传失败。
+- `packOptions.ignore` 已排除 `scripts/`、`docs/`、`.kilo/`、`.pi/`、`.gitignore`、`README.md`、`env.md`、`project.private.config.json`。新增开发用目录时必须同步加到这里，否则会被打进主包导致上传失败。
 - **主包体积（1.16MB 余量）**：`1.0.20261118-photos-cdn` 打包 878,323 字节（上限 2,097,152 字节），照片已改走官网 CDN。新增本地素材仍应先压缩，否则可能再次触发 `80051 source size exceed max limit 2MB`。
 - **图标资源**：六大服务入口与「我的旅程」四宫格改用 `assets/images/icons/` 下的 iconfont 线性图标（96/80px PNG8，单枚 0.2–0.8KB），分别由 `pages/index/index.js` 的 `ENTRY_ICONS` 与 `pages/profile/profile.js` 的 `SERVICE_ICONS` 映射引用；后台新增的自定义入口仍回退 `iconImage`。播放/暂停图标为 `ui-play-*.png`、`ui-pause-dark.png`。返回箭头保留原 WXSS 绘制：16–18rpx 下 iconfont 线性箭头笔画明显更细，实测后不替换。
 - **WebP 收益有限**：实测 JPG 已按质量 72 压缩，转 WebP 仅省约 3%（56KB）；图标 PNG 转 WebP 仅省 8KB。收益不足以承担改动风险，故未启用。

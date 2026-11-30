@@ -1,5 +1,5 @@
 <view wx:if="{{video && state !== 'idle'}}" class="gvm-inline">
-  <video wx:if="{{state === 'ready'}}" id="guide-video" class="gvm-player" src="{{playUrl}}" poster="{{cover}}" controls autoplay show-center-play-btn initial-time="{{position || 0}}" object-fit="contain" binderror="onError" bindtimeupdate="onTimeUpdate"></video>
+  <video wx:if="{{state === 'ready'}}" id="guide-video" class="gvm-player" src="{{playUrl}}" poster="{{cover}}" controls autoplay show-center-play-btn initial-time="{{position || 0}}" object-fit="contain" bindplay="onMediaPlay" binderror="onError" bindtimeupdate="onTimeUpdate"></video>
   <view wx:else class="gvm-state">
     <view wx:if="{{state === 'loading'}}">{{i18n.loading}}</view>
     <block wx:elif="{{state === 'login'}}">

@@ -19,6 +19,7 @@ vm.runInNewContext(fs.readFileSync(path.join(root, 'pages/index/index.js'), 'utf
   wx: global.wx,
   getApp: global.getApp,
   require(id) {
+    if (id.endsWith('audio-player')) return require('./helpers/background-audio.cjs').loadPlayer(global.wx);
     if (id === '../../utils/i18n') return i18n;
     if (id === '../../data/luxury') return { getLuxuryCards: () => [] };
     if (id === '../../data/content' || id === '../../utils/share' || id === '../../utils/home-audio' || id === '../../utils/audio-access') return {};

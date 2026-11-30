@@ -7,6 +7,10 @@
         "type": "folder"
       },
       {
+        "value": "docs",
+        "type": "folder"
+      },
+      {
         "value": ".kilo",
         "type": "folder"
       },

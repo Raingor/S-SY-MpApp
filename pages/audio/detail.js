@@ -1,6 +1,7 @@
 const content = require('../../data/content');
 const i18n = require('../../utils/i18n');
 const accessApi = require('../../utils/audio-access');
+const player = require('../../utils/audio-player');
 const paid = require('../../utils/paid-content');
 const guideVideo = require('../../utils/guide-video');
 const auth = require('../../utils/auth');
@@ -30,7 +31,7 @@ Page({
     statusBarHeight: 20, locale: 'zh-CN', i18n: i18n.getMessages(), title: '', description: '', cover: '',
     track: null, point: null, pointTracks: [], access: null, accessError: false, accessLoading: false, unavailable: false,
     loading: true, playing: false, audioLoading: false, previewEnded: false, currentSeconds: 0, currentTime: '0:00', remainingTime: '0:00', durationSeconds: 0, progressPercent: 0, playbackRate: 1,
-    fullPlayback: false, fullActionText: '', paidConfig: null, purchaseLoading: false, pendingOrder: null, simulation: false, demoMode: false, demoCategory: 'online',
+    fullPlayback: false, resumeAvailable: false, completed: false, fullActionText: '', paidConfig: null, purchaseLoading: false, pendingOrder: null, simulation: false, demoMode: false, demoCategory: 'online',
     showUnlockPaywall: false, paywallLoading: false, unlockOptions: [], unlockExplanation: '',
     guideVideos: [], videoOpen: null, mapZoomOpen: false, mapZoomImage: '',
     paywallAuthState: 'checking', paywallAuthLoading: false, paywallAuthError: ''
@@ -43,6 +44,7 @@ Page({
   onLoad(options) {
     const windowInfo = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     this.setData({ statusBarHeight: windowInfo.statusBarHeight || 20 });
+    this._visible = true;
     this.params = options || {};
     this.params.attractionId = this.params.attractionId || '';
     this.params.pointId = this.params.pointId || '';
@@ -54,108 +56,70 @@ Page({
     this.loadData();
   },
   ensureAudioContext() {
-    if (this.audio) return this.audio;
-    this.audio = wx.createInnerAudioContext();
-    this.audio.autoplay = false;
-    this.audio.playbackRate = this.data.playbackRate;
-    this.audio.onPlay(() => this.setData({ playing: true, audioLoading: false, accessError: false }));
-    this.audio.onWaiting(() => this.setData({ audioLoading: true }));
-    this.audio.onTimeUpdate(() => {
-      this._clearPlaybackStartTimer();
-      const seconds = Number(this.audio.currentTime) || 0;
-      const total = Number(this.data.track && this.data.track.durationSeconds) || 0;
-      this.setData({ playing: true, audioLoading: false, currentSeconds: Math.floor(seconds), currentTime: formatTime(seconds), remainingTime: formatTime(Math.max(0, total - seconds)), progressPercent: total ? Math.min(100, seconds / total * 100) : 0 });
-    });
-    this.audio.onEnded(() => {
-      // 试听音源可能略短于 60 秒；自然结束后保留剩余计时，仍在试听额度到期时提示。
-      this.setData({ playing: false });
-    });
-    this.audio.onError((error) => {
-      // Android may report an error while stopping a stream. Never turn an intentional
-      // stop into a playback failure (or call stop() recursively from onError).
-      if (this._ignoringStopErrors) return;
-      this._clearPlaybackStartTimer();
-      this._pausePreviewTimer();
-      this._stopAudio();
-      // 播放失败可能是签名失效/权益撤销；丢弃缓存，重试时必须重新鉴权。
-      this.setData({ playing: false, audioLoading: false, fullPlayback: false, access: null, accessError: true });
-      console.error('[audio] playback failed', error);
-      wx.showToast({ title: this.data.i18n.heritage.networkFailed, icon: 'none' });
-    });
+    this.audio = player.engine();
+    this._bindPlayer();
     return this.audio;
   },
+  _bindPlayer() {
+    if (this._unsubscribePlayer || this._visible === false) return;
+    this._unsubscribePlayer = player.subscribe((state) => this._applyPlayerState(state));
+  },
+  _applyPlayerState(state) {
+    const track = this.data.track;
+    if (!track) return;
+    if (!state || state.trackId !== String(track.id) || state.version !== player.versionOf(track)) {
+      this.setData({ playing: false, audioLoading: false });
+      return;
+    }
+    const seconds = state.position || 0;
+    const total = Number(track.durationSeconds) || state.duration || 0;
+    const access = state.error ? null : player.getAccess(track.id);
+    this.setData({ playing: state.playing, audioLoading: state.loading, fullPlayback: state.mode === 'full' && !state.error && Boolean(access && access.access === 'full'), access: access || (state.mode === 'preview' && !state.error ? this.data.access : null), accessError: Boolean(state.error), currentSeconds: Math.floor(seconds), currentTime: formatTime(seconds), remainingTime: formatTime(Math.max(0, total - seconds)), progressPercent: total ? Math.min(100, seconds / total * 100) : 0, playbackRate: state.playbackRate, completed: state.completed, resumeAvailable: seconds > 0 && !state.completed, previewEnded: state.mode === 'preview' && state.completed });
+    if (state.error && this._lastPlayerError !== state.error) {
+      this._lastPlayerError = state.error;
+      wx.showToast({ title: state.error === 'preview-not-clipped' ? this.data.i18n.heritage.previewUnavailable : this.data.i18n.heritage.networkFailed, icon: 'none' });
+    }
+    if (!state.error) this._lastPlayerError = '';
+    if (state.mode === 'preview' && state.completed && !this.data.showUnlockPaywall) this.openUnlockPaywall();
+  },
+  _restorePlayerState() {
+    this._bindPlayer();
+    const track = this.data.track;
+    if (!track) return;
+    const state = player.snapshot();
+    if (state && state.trackId === String(track.id) && state.version === player.versionOf(track)) return this._applyPlayerState(state);
+    const saved = player.getProgress(track, 'full') || player.getProgress(track, 'preview');
+    const seconds = saved ? saved.position : 0;
+    const total = Number(track.durationSeconds) || (saved && saved.duration) || 0;
+    this.setData({ playing: false, audioLoading: false, fullPlayback: false, completed: Boolean(saved && saved.completed), resumeAvailable: seconds > 0 && !saved.completed, currentSeconds: Math.floor(seconds), currentTime: formatTime(seconds), remainingTime: formatTime(Math.max(0, total - seconds)), progressPercent: total ? Math.min(100, seconds / total * 100) : 0 });
+  },
   _stopAudio() {
-    this._ignoringStopErrors = true;
-    if (this.audio) this.audio.stop();
-  },
-  _clearPreviewTimer() {
-    if (this._previewTimer) clearTimeout(this._previewTimer);
-    this._previewTimer = null;
-    this._previewTimerStartedAt = 0;
-  },
-  _previewLimitMs() {
-    const seconds = Math.min(60, Math.max(1, Number(this.data.access && this.data.access.previewSeconds) || Number(this.data.track && this.data.track.previewSeconds) || 60));
-    return seconds * 1000;
-  },
-  _startPreviewTimer(reset) {
-    this._clearPreviewTimer();
-    if (reset || !Number.isFinite(this._previewRemainingMs) || this._previewRemainingMs <= 0) this._previewRemainingMs = this._previewLimitMs();
-    this._previewTimerStartedAt = Date.now();
-    this._previewTimer = setTimeout(() => this.stopPreview(), this._previewRemainingMs);
-  },
-  _pausePreviewTimer() {
-    if (this._previewTimer && this._previewTimerStartedAt) {
-      this._previewRemainingMs = Math.max(0, this._previewRemainingMs - (Date.now() - this._previewTimerStartedAt));
-    }
-    this._clearPreviewTimer();
-  },
-  _chargePreviewSeek(targetSeconds) {
-    if (this.data.fullPlayback || !this.data.access) return false;
-    const audioSeconds = Number(this.audio && this.audio.currentTime);
-    const currentSeconds = Number.isFinite(audioSeconds) ? audioSeconds : Number(this.data.currentSeconds) || 0;
-    const skippedSeconds = Math.max(0, Number(targetSeconds) - currentSeconds);
-    if (!skippedSeconds) return false;
-    const wasPlaying = this.data.playing;
-    if (wasPlaying) this._pausePreviewTimer();
-    if (!Number.isFinite(this._previewRemainingMs)) this._previewRemainingMs = this._previewLimitMs();
-    const rate = Math.max(1, Number(this.data.playbackRate) || 1);
-    this._previewRemainingMs = Math.max(0, this._previewRemainingMs - skippedSeconds / rate * 1000);
-    if (this._previewRemainingMs <= 0) {
-      this.stopPreview();
-      return true;
-    }
-    if (wasPlaying) this._startPreviewTimer(false);
-    return false;
+    player.stop(this.data.track && this.data.track.id);
   },
   onShow() {
+    this._visible = true;
+    player.onShow();
     i18n.apply(this);
+    this._restorePlayerState();
     if (this._hasShown) this.loadData();
     else this.localize();
     this._hasShown = true;
+    const state = player.snapshot();
+    if (state && this.data.track && state.trackId === String(this.data.track.id) && state.mode === 'full' && !state.error) this.refreshAccess();
   },
   onHide() {
-    this._accessRequestId = (this._accessRequestId || 0) + 1;
-    this._accessWaiters = [];
-    this._pausePreviewTimer();
-    this.stop();
-    this.setData({ access: null, accessLoading: false, showUnlockPaywall: false });
+    this._visible = false;
+    player.checkpoint();
+    if (this._unsubscribePlayer) this._unsubscribePlayer();
+    this._unsubscribePlayer = null;
   },
   onUnload() {
+    this.onHide();
+    this._unloaded = true;
     this._accessRequestId = (this._accessRequestId || 0) + 1;
     this._accessWaiters = [];
-    this._clearPreviewTimer();
-    this._clearPlaybackStartTimer();
-    if (this.audio) { this._stopAudio(); this.audio.destroy(); }
   },
-  stop(preservePreviewTime) { this._clearPreviewTimer(); this._clearPlaybackStartTimer(); if (!preservePreviewTime) this._previewRemainingMs = null; this._stopAudio(); const clearAccess = this.data.fullPlayback; this.setData({ playing: false, audioLoading: false, fullPlayback: false, currentSeconds: 0, currentTime: '0:00', remainingTime: formatTime(this.data.durationSeconds), progressPercent: 0, access: clearAccess ? null : this.data.access }); },
-  stopPreview() {
-    if (this.data.previewEnded) return;
-    this._clearPreviewTimer();
-    this._previewRemainingMs = 0;
-    this.setData({ playing: false, fullPlayback: false, previewEnded: true });
-    this._stopAudio();
-    this.openUnlockPaywall();
-  },
+  stop() { this._stopAudio(); this.setData({ playing: false, audioLoading: false, fullPlayback: false, currentSeconds: 0, currentTime: '0:00', remainingTime: formatTime(this.data.durationSeconds), progressPercent: 0, access: null, completed: false, resumeAvailable: false }); },
   openUnlockPaywall() {
     this._paywallAuthRequestId = (this._paywallAuthRequestId || 0) + 1;
     const authRequestId = this._paywallAuthRequestId;
@@ -227,8 +191,8 @@ Page({
   noop() {},
   onBack() {
     this._accessRequestId = (this._accessRequestId || 0) + 1;
-    this.stop();
-    this.setData({ access: null, accessLoading: false, videoOpen: null });
+    player.checkpoint();
+    this.setData({ accessLoading: false, videoOpen: null });
     goBack();
   },
 
@@ -238,7 +202,7 @@ Page({
     const video = this.data.guideVideos.find((item) => String(item.id) === String(id));
     if (!video || this.data.videoOpen) return;
     // 与音频播放互斥：先暂停当前音频，再进入视频介绍/节目页。
-    this.stop(true);
+    player.pause();
     wx.navigateTo({ url: '/pages/video/detail?id=' + encodeURIComponent(video.id) + '&attractionId=' + encodeURIComponent(video.attractionId) });
   },
 
@@ -258,9 +222,10 @@ Page({
   loadData() {
     this._accessRequestId = (this._accessRequestId || 0) + 1;
     this._accessWaiters = [];
-    this.stop();
-    this.setData({ loading: true, track: null, point: null, access: null, unavailable: false, accessError: false, accessLoading: false, previewEnded: false, demoMode: false, durationSeconds: 0, remainingTime: '0:00', showUnlockPaywall: false, paywallLoading: false, unlockOptions: [] });
+    const requestId = this._contentRequestId = (this._contentRequestId || 0) + 1;
+    this.setData({ loading: true, unavailable: false, accessError: false, accessLoading: false, demoMode: false, showUnlockPaywall: false, paywallLoading: false, unlockOptions: [] });
     content.loadContent((data, state) => {
+      if (this._unloaded || requestId !== this._contentRequestId) return;
       let track = null; let point = null; let pointTracks = []; let spot = null;
       this.albumCover = '';
       if (this.params.albumId || this.params.episodeId) {
@@ -293,9 +258,10 @@ Page({
       this.setData({ guideVideos: content.getGuideVideos(data, (track && track.attractionId) || this.params.attractionId).map((item) => ({ ...item, displayTitle: localized(item, 'title', this.data.locale), displayDescription: localized(item, 'description', this.data.locale), displayDuration: item.durationSeconds ? Math.max(1, Math.round(item.durationSeconds / 60)) + ' ' + this.data.i18n.heritage.minutes : '' })) });
       this.markGuideVideoPurchases();
       this.localize();
+      this._restorePlayerState();
       if (this.autoPlayRequested) {
         this.autoPlayRequested = false;
-        if (track && track.previewUrl && !demoMode) this.playPreview();
+        if (track && track.previewUrl && !demoMode && !this.data.resumeAvailable && !this.data.completed && this._visible !== false) this.playPreview();
       }
     }, true);
   },
@@ -331,6 +297,7 @@ Page({
     const track = this.data.pointTracks.find((item) => String(item.id) === String(id));
     this.setData({ track, access: null, accessLoading: false, previewEnded: false, showUnlockPaywall: false, unlockOptions: [], fullActionText: fullActionText(track, null, this.data.i18n) });
     this.localize();
+    this._restorePlayerState();
   },
   refreshAccess(onReady, preservePreviewTime) {
     const track = this.data.track;
@@ -345,19 +312,23 @@ Page({
     this._accessWaiters = typeof onReady === 'function' ? [onReady] : [];
     const requestId = (this._accessRequestId || 0) + 1;
     this._accessRequestId = requestId;
-    this.stop(Boolean(preservePreviewTime));
+    // Refresh authorization without clearing progress or restarting the engine.
     // 点击时重新请求签名；不复用可能过期的完整播放 URL。
     this.setData({ access: null, accessError: false, accessLoading: true });
     accessApi.getAccess(track.id, (ok, result, status) => {
       if (requestId !== this._accessRequestId || !this.data.track || String(this.data.track.id) !== String(track.id)) return;
       if (!ok) {
+        const state = player.snapshot();
+        if (state && state.trackId === String(track.id) && state.mode === 'full') player.stop(track.id);
         this.setData({ accessError: true, accessLoading: false, unavailable: status === 404, access: null });
         const waiters = this._accessWaiters || [];
         this._accessWaiters = [];
         waiters.forEach((waiter) => waiter(null));
         return;
       }
-      this.setData({ access: result, accessLoading: false, unavailable: !result.previewUrl && !result.fullUrl, fullActionText: fullActionText(track, result, this.data.i18n) });
+      const state = player.snapshot();
+      if (state && state.trackId === String(track.id) && state.mode === 'full' && !this._fullUrlIsFresh(result)) player.stop(track.id);
+      this.setData({ access: result, fullPlayback: Boolean(state && state.mode === 'full' && state.playing && this._fullUrlIsFresh(result)), accessLoading: false, unavailable: !result.previewUrl && !result.fullUrl, fullActionText: fullActionText(track, result, this.data.i18n) });
       const waiters = this._accessWaiters || [];
       this._accessWaiters = [];
       waiters.forEach((waiter) => waiter(result));
@@ -366,8 +337,7 @@ Page({
   onPlayerToggle() {
     if (this.data.audioLoading) return;
     if (this.data.playing && this.audio) {
-      this.audio.pause();
-      if (!this.data.fullPlayback) this._pausePreviewTimer();
+      player.pause();
       return this.setData({ playing: false });
     }
     if (this.data.fullPlayback) return this.playFull();
@@ -383,9 +353,7 @@ Page({
     const previewLimit = Math.max(0, Number(this.data.access.previewSeconds) || Number(this.data.track.previewSeconds) || 60);
     const max = this.data.fullPlayback ? total : Math.min(total || previewLimit, Math.max(0, previewLimit - 1));
     const seconds = Math.min(max, Math.max(0, Number(e.detail.value) || 0));
-    if (this._chargePreviewSeek(seconds)) return;
-    this.audio.seek(seconds);
-    this.setData({ currentSeconds: Math.floor(seconds), currentTime: formatTime(seconds), remainingTime: formatTime(Math.max(0, total - seconds)), progressPercent: total ? Math.min(100, seconds / total * 100) : 0 });
+    player.seek(seconds);
   },
   onSeekOffset(e) {
     if (!this.audio || !this.data.access || !this.data.track) return;
@@ -394,32 +362,27 @@ Page({
     const max = this.data.fullPlayback ? total : Math.min(total || previewLimit, Math.max(0, previewLimit - 1));
     const offset = Number(e.currentTarget.dataset.offset) || 0;
     const seconds = Math.min(max, Math.max(0, this.data.currentSeconds + offset));
-    if (this._chargePreviewSeek(seconds)) return;
-    this.audio.seek(seconds);
-    this.setData({ currentSeconds: Math.floor(seconds), currentTime: formatTime(seconds), remainingTime: formatTime(Math.max(0, total - seconds)), progressPercent: total ? Math.min(100, seconds / total * 100) : 0 });
+    player.seek(seconds);
   },
   onSpeedTap() {
     const speeds = [1, 1.25, 1.5, 2];
     const index = speeds.indexOf(Number(this.data.playbackRate));
     const playbackRate = speeds[(index + 1) % speeds.length];
-    if (this.audio) this.audio.playbackRate = playbackRate;
+    player.setRate(playbackRate);
     this.setData({ playbackRate });
   },
   playPreview() {
     if (!this.data.track || this.data.demoMode || !this.data.track.previewUrl) return;
-    if (this.data.playing && !this.data.fullPlayback) { this.audio.pause(); return this.setData({ playing: false }); }
+    if (this.data.playing && !this.data.fullPlayback) { player.pause(); return this.setData({ playing: false }); }
     const start = (access) => {
       if (!access) return;
       if (!access.previewUrl) return;
       if (access.access === 'full') {
         if (!this._fullUrlIsFresh(access)) return this._handleNoPlayableAccess();
         if (!access.fullUrl) return this._handleNoPlayableAccess();
-        this.stop();
         return this._playSource(access.fullUrl, true);
       }
-      this.stop(true);
       this._playSource(access.previewUrl, false);
-      this._startPreviewTimer(false);
     };
     const access = this.data.access;
     if (access && access.previewUrl && (access.access !== 'full' || this._fullUrlIsFresh(access))) return start(access);
@@ -428,12 +391,11 @@ Page({
   playFull() {
     if (!this.data.track || this.data.demoMode || !this.data.track.previewUrl) return;
     if (this.data.audioLoading) return;
-    if (this.data.playing && this.data.fullPlayback) { this.audio.pause(); return this.setData({ playing: false }); }
+    if (this.data.playing && this.data.fullPlayback) { player.pause(); return this.setData({ playing: false }); }
     const start = (access) => {
       if (!access) return;
       if (!access.fullUrl) return this.openUnlockPaywall();
       if (!this._fullUrlIsFresh(access)) return this._handleNoPlayableAccess();
-      this.stop();
       this._playSource(access.fullUrl, true);
     };
     const access = this.data.access;
@@ -445,25 +407,15 @@ Page({
     return Boolean(access && access.access === 'full' && access.fullUrl && Number.isFinite(access.fullUrlValidUntil) && Date.now() < access.fullUrlValidUntil - 5000);
   },
   _playSource(source, fullPlayback) {
-    const audio = this.ensureAudioContext();
-    this._clearPlaybackStartTimer();
-    this._ignoringStopErrors = false;
-    audio.src = source;
-    this.setData({ playing: false, audioLoading: true, fullPlayback, previewEnded: false, accessError: false });
-    const startingAt = Number(audio.currentTime) || 0;
-    audio.play();
-    this._playStartTimer = setTimeout(() => {
-      if (Number(audio.currentTime) > startingAt + 0.25) return this._clearPlaybackStartTimer();
-      this._stopAudio();
-      this._clearPlaybackStartTimer();
-      this._pausePreviewTimer();
-      this.setData({ playing: false, audioLoading: false, fullPlayback: false, accessError: true });
-      wx.showToast({ title: this.data.i18n.heritage.networkFailed, icon: 'none' });
-    }, 10000);
-  },
-  _clearPlaybackStartTimer() {
-    if (this._playStartTimer) clearTimeout(this._playStartTimer);
-    this._playStartTimer = null;
+    if (this._visible === false || this._unloaded) return;
+    const access = this.data.access;
+    const mode = fullPlayback ? 'full' : 'preview';
+    const saved = player.getProgress(this.data.track, mode);
+    const state = player.snapshot();
+    const restart = Boolean((saved && saved.completed) || (state && state.trackId === String(this.data.track.id) && state.mode === mode && state.completed));
+    this.ensureAudioContext();
+    const started = player.play({ track: this.data.track, mode: fullPlayback ? 'full' : 'preview', source, access, title: this.data.title, cover: this.data.cover, previewSeconds: access && access.previewSeconds, playbackRate: this.data.playbackRate, restart });
+    if (!started) this._handleNoPlayableAccess();
   },
   _handleNoPlayableAccess() {
     this.setData({ playing: false, audioLoading: false, accessError: true });

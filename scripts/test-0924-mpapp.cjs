@@ -261,6 +261,7 @@ vm.runInNewContext(source, {
   require: (name) => {
     if (name.includes('data/content')) return content;
     if (name.includes('utils/i18n')) return { getMessages: () => translations.getMessages('en'), apply: () => translations.getMessages('en') };
+    if (name.includes('audio-player')) return require('./helpers/background-audio.cjs').loadPlayer(audioWx);
     if (name.includes('audio-access')) return { getAccess: (_id, cb) => cb(true, { mode: response.unlockMode, access: response.access, fullUrl: response.access === 'full' ? response.fullUrl : '', fullUrlValidUntil: Date.now() + 300000, previewUrl: response.previewUrl, previewSeconds: Math.min(response.previewSeconds, 60) }, 200) };
     if (name.includes('paid-content')) return {
       productPriceDisplay: (p) => '¥' + Number(p.price).toFixed(2),
@@ -269,7 +270,7 @@ vm.runInNewContext(source, {
       createOrder(product, attractionId, callback) { orderAttempts.push({ product, attractionId }); callback(true, { paymentStatus: 'pending' }); }
     };
     if (name.includes('auth')) return auth;
-    if (name.includes('utils/navigation')) return { goBack() { assert(audio.stopped, 'audio stops before back navigation'); backCalled = true; } };
+    if (name.includes('utils/navigation')) return { goBack() { backCalled = true; } };
     return {};
   }, wx: audioWx,
   Date: { now: () => previewNow },
@@ -286,15 +287,13 @@ assert(instance.data.access && instance.data.access.access === 'preview' && !aud
 instance.playPreview();
 audio.timeUpdate();
 assert(audio.played && !instance.data.fullPlayback);
-assert.equal([...timers.values()][0].delay, 60000, 'preview duration is measured as real playback time');
+assert.equal(timers.size, 0, 'background preview enforcement does not use page timers');
 audio.currentTime = 59.9; audio.timeUpdate();
 assert(instance.data.playing);
 audio.currentTime = 60; audio.timeUpdate();
-assert(!instance.data.previewEnded && instance.data.playing, '2x media progress does not end a 60-second preview early');
+assert(instance.data.previewEnded && !instance.data.playing, 'preview media progress never passes the clipped boundary');
 audio.ended();
-assert(!instance.data.previewEnded && !instance.data.playing, 'natural preview-source end stops audio without clearing the 60-second timer');
-assert.equal(timers.size, 1);
-const firstPreviewTimer = [...timers.values()][0]; timers.clear(); firstPreviewTimer.fn();
+assert.equal(timers.size, 0);
 assert(audio.stopped && instance.data.previewEnded && !instance.data.playing);
 assert.equal(instance.data.showUnlockPaywall, true);
 assert.equal(instance.data.unlockOptions.length, 1);
@@ -316,8 +315,10 @@ audio.timeUpdate();
 audio.currentTime = 0;
 instance.onSeekChange({ detail: { value: 50 } });
 assert(!instance.data.previewEnded && instance.data.playing);
-assert.equal([...timers.values()][0].delay, 10000, 'seeking forward to 50 seconds consumes 50 seconds of preview allowance at 1x');
-const secondPreviewTimer = [...timers.values()][0]; timers.clear(); secondPreviewTimer.fn();
+assert.equal(audio.currentTime, 50, 'seeking stays within the actual preview');
+instance.onSeekChange({ detail: { value: 300 } });
+assert(audio.currentTime < 60, 'seeking cannot enter the full recording');
+audio.ended();
 assert(instance.data.previewEnded && !instance.data.playing);
 assert.equal(instance.data.showUnlockPaywall, true);
 instance.onUnlockOptionTap({ currentTarget: { dataset: { product: 'annualMembership' } } });
@@ -344,9 +345,9 @@ assert(instance.data.fullPlayback && audio.src === response.fullUrl);
 audio.stopped = false;
 const accessRequestId = instance._accessRequestId;
 instance.onBack();
-assert(audio.stopped, 'back tap stops the active audio context');
-assert(backCalled, 'back navigation runs after stopping audio');
+assert(!audio.stopped, 'back navigation preserves the global playback session');
+assert(backCalled, 'back navigation completes without destroying playback');
 assert(instance._accessRequestId > accessRequestId, 'back tap invalidates a pending access callback');
-assert.equal(instance.data.access, null);
+assert(instance.data.access && instance.data.access.fullUrl, 'page exit does not discard the active in-memory grant');
 instance.onUnload();
 console.log('PASS: visitor-card navigation, section tabs, tri-language rich content/fallback, fixed/custom sections, empty states, no-video paywall guard, audio access and preview boundaries');

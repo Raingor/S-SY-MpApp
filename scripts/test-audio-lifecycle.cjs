@@ -1,0 +1,96 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const storage = new Map([['sy_mp_user', { id: 'alice' }]]);
+const events = {};
+const sourceWrites = [];
+let src = '';
+let engines = 0;
+const audio = { currentTime: 0, duration: 300, paused: true,
+  play() { this.paused = false; events.Play(); }, pause() { this.paused = true; events.Pause(); },
+  stop() { this.paused = true; this.currentTime = 0; events.Stop(); }, seek(value) { this.currentTime = value; }
+};
+for (const name of ['Play', 'Pause', 'Stop', 'Waiting', 'TimeUpdate', 'Canplay', 'Ended', 'Error']) audio['on' + name] = (fn) => { events[name] = fn; };
+Object.defineProperty(audio, 'src', { get: () => src, set(value) { src = value; sourceWrites.push(value); audio.currentTime = audio.startTime || 0; audio.duration = value.includes('preview') ? 60 : 300; events.Canplay(); audio.play(); } });
+const wx = { getStorageSync: (key) => storage.get(key), setStorageSync: (key, value) => storage.set(key, value), getBackgroundAudioManager() { engines++; return audio; }, getWindowInfo: () => ({ statusBarHeight: 20 }), showToast() {}, navigateTo() {} };
+const app = { globalData: { auth: {} } };
+const globals = { wx, getApp: () => app, setTimeout: () => 1, clearTimeout() {}, console };
+const mod = { exports: {} }; vm.runInNewContext(read('utils/audio-player.js'), { ...globals, module: mod });
+const player = mod.exports;
+const track = { id: 'tour', attractionId: 'acropolis', category: 'online', title: 'Tour', previewUrl: 'https://fixture.invalid/preview', durationSeconds: 300, audioVersion: 'v1' };
+const payload = { home: { audioPreview: { kind: 'guide-audio', attractionId: 'acropolis', sourceAudioId: 'home-tour', previewUrl: 'https://fixture.invalid/home-preview.m4a', previewSeconds: 60 } } };
+const content = { loadContent(callback) { callback(payload, { source: 'remote', status: 'ready' }); }, getAttraction: () => ({ id: 'acropolis', audioGuides: [track], exhibits: [] }), getGuideVideos: () => [], getAudioAlbums: () => [] };
+const messages = { heritage: { networkFailed: 'Retry', previewUnavailable: 'Unavailable' }, paidContent: {}, routeAudio: { title: 'Home tour', preview: '{duration}', error: 'Error', ended: 'Ended' } };
+const i18n = { getMessages: () => messages, getLocale: () => 'zh-CN', apply(page) { page.setData({ i18n: messages, locale: 'zh-CN' }); return messages; } };
+let mode = 'full'; let signature = 'first'; let accessCalls = 0;
+const access = { getAccess(id, callback) { accessCalls++; callback(true, { access: mode, fullUrl: mode === 'full' ? 'https://fixture.invalid/full?' + signature : '', fullUrlValidUntil: mode === 'full' ? Date.now() + 60000 : 0, previewUrl: track.previewUrl, previewSeconds: 60 }); } };
+const dependencies = { '../../data/content': content, '../../utils/i18n': i18n, '../../utils/audio-player': player, '../../utils/audio-access': access,
+  '../../utils/paid-content': { fetchConfig(callback) { callback(false, { products: {} }); } }, '../../utils/auth': { getUserState(callback) { callback(false, null); } }, '../../utils/navigation': { goBack() {} }, '../../utils/share': { buildShareCard() {} }, '../../utils/guide-video': {}, '../../data/luxury': { getLuxuryCards: () => [] }, '../../utils/asset-url': { asset: (value) => value } };
+const homeModule = { exports: {} }; vm.runInNewContext(read('utils/home-audio.js'), { module: homeModule }); dependencies['../../utils/home-audio'] = homeModule.exports;
+function page(file) {
+ let def; vm.runInNewContext(read(file), { ...globals, Page(value) { def = value; }, require(id) { assert(id in dependencies, id); return dependencies[id]; } });
+ return { ...def, data: structuredClone(def.data), setData(value, callback) { Object.assign(this.data, value); if (callback) callback(); } };
+}
+const first = page('pages/audio/detail.js'); first.onLoad({ attractionId: 'acropolis', trackId: 'tour' }); first.onShow(); first.playFull();
+audio.currentTime = 75; events.TimeUpdate();
+const writes = sourceWrites.length;
+first.onPlayerToggle(); first.onPlayerToggle();
+assert.equal(sourceWrites.length, writes, 'page pause/resume does not reset src');
+assert.equal(audio.currentTime, 75);
+first.onHide(); audio.currentTime = 90; events.TimeUpdate();
+assert.equal(audio.paused, false);
+assert.equal(first.data.currentSeconds, 75, 'hidden page has no media subscription');
+first.onShow();
+assert.equal(first.data.currentSeconds, 90);
+assert.equal(sourceWrites.length, writes, 'refreshing published metadata and rights does not restart playing audio');
+assert(accessCalls >= 2, 'foreground rechecks membership through the access contract');
+first.onBack(); first.onUnload();
+assert.equal(audio.paused, false, 'both back and unload preserve the global engine');
+const second = page('pages/audio/detail.js'); second.onLoad({ attractionId: 'acropolis', trackId: 'tour' }); second.onShow();
+assert.equal(second.data.currentSeconds, 90);
+assert.equal(second.data.playing, true);
+assert.equal(engines, 1);
+mode = 'preview'; second.onHide(); second.onShow();
+assert.equal(audio.paused, true, 'revoked membership stops an existing full stream on revalidation');
+second.playPreview();
+assert.equal(audio.src, track.previewUrl);
+assert.equal(audio.currentTime, 0, 'full position is never reused for a downgraded preview');
+assert.equal(second.data.fullPlayback, false);
+second.onSeekChange({ detail: { value: 280 } }); assert(audio.currentTime < 60);
+assert.equal(player.getProgress(track, 'full').position, 90);
+mode = 'full'; signature = 'renewed'; second.refreshAccess(); second.playFull();
+assert(audio.src.endsWith('renewed'));
+assert.equal(audio.currentTime, 90, 'fresh authorization restores only full history');
+second.onPlayerToggle(); second.data.access.fullUrlValidUntil = Date.now() - 1; signature = 'renewed-again';
+const beforeExpired = accessCalls; second.onPlayerToggle();
+assert.equal(accessCalls, beforeExpired + 1);
+assert(audio.src.endsWith('renewed-again'));
+assert.equal(audio.currentTime, 90);
+events.Error({ errMsg: 'HTTP 403' }); signature = 'after-error';
+const beforeError = accessCalls; second.onPlayerToggle();
+assert.equal(accessCalls, beforeError + 1, 'failed media must reauthorize before retry');
+assert(audio.src.endsWith('after-error')); assert.equal(audio.currentTime, 90);
+const home = page('pages/index/index.js'); home.onRouteAudioToggle();
+assert.equal(engines, 1);
+assert.equal(audio.src, payload.home.audioPreview.previewUrl);
+assert.equal(second.data.playing, false, 'homepage preview replaces detail playback rather than competing');
+assert.equal(home.data.routeAudioPlaying, true);
+let appDefinition; vm.runInNewContext(read('app.js'), { ...globals, App(value) { appDefinition = value; }, require(id) { return id === './utils/audio-player' ? player : id === './utils/audio-access' ? access : id === './utils/i18n' ? i18n : content; } });
+app.pauseAudioForVideo = appDefinition.pauseAudioForVideo;
+mode = 'full'; second.playFull();
+mode = 'preview'; appDefinition.onShow();
+assert.equal(audio.paused, true, 'application foreground revalidates full rights even from another page');
+assert.equal(player.getAccess(track.id), null);
+home.routeAudioRestartRequested = true; home.playRouteAudio();
+let component; vm.runInNewContext(read('components/guide-video-sheet/guide-video-sheet.js'), { ...globals, Component(value) { component = value; }, require(id) { return dependencies[id] || {}; } });
+component.methods.onMediaPlay();
+assert.equal(audio.paused, true, 'actual native video play pauses the shared audio engine');
+home.onUnload(); second.onUnload();
+for (const locale of ['zh-CN', 'zh-TW', 'en']) {
+ const mod = { exports: {} }; vm.runInNewContext(read('utils/i18n.js'), { ...globals, module: mod });
+ for (const key of ['continueListening', 'finishedReplay', 'previewUnavailable']) assert(mod.exports.getMessages(locale).heritage[key].trim());
+}
+console.log('PASS: actual detail/home lifecycle, pause/resume without src reset, hide/back/unload continuation, foreground revocation, expired/error reauthorization with seek, single-engine arbitration, video pause and three-language labels');

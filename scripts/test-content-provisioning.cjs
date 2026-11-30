@@ -121,6 +121,7 @@ function deepStub() {
 const i18nStub = { getMessages: () => deepStub(), apply(p) { const m = deepStub(); p.setData({ locale: 'zh-CN' }); return m; }, getLocale: () => 'zh-CN', setLocale: () => {} };
 
 function resolveModule(id) {
+  if (id.includes('audio-player')) return require('./helpers/background-audio.cjs').loadPlayer(global.wx);
   if (id.includes('data/content')) return content;
   if (id.includes('utils/i18n')) return i18nStub;
   if (id.includes('utils/navigation')) return { goBack() {} };

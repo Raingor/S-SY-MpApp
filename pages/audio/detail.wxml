@@ -70,6 +70,7 @@
       <view class="audio-track-step audio-track-step-disabled"><text>|▶</text></view>
       <view class="audio-skip-control" data-offset="30" bindtap="onSeekOffset"><text class="audio-skip-icon">↷</text><text class="audio-skip-seconds">30</text></view>
     </view>
+    <view wx:if="{{completed || resumeAvailable}}" class="audio-playback-status" bindtap="onPlayerToggle">{{completed ? i18n.heritage.finishedReplay : i18n.heritage.continueListening}}</view>
     <view class="audio-player-actions">
       <text wx:if="{{access && access.access === 'full'}}" class="audio-preview-caption">{{i18n.heritage.fullAccess}}</text>
       <text wx:elif="{{track.unlockMode === 'locked'}}" class="audio-preview-caption">{{i18n.heritage.previewOnlyShort}}</text>

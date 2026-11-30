@@ -68,6 +68,7 @@ function pageFrom(relative) {
     Page(config) { definition = config; }, wx: global.wx, getApp: global.getApp,
     setTimeout: global.setTimeout, clearTimeout: global.clearTimeout,
     require(id) {
+      if (id.includes('audio-player')) return require('./helpers/background-audio.cjs').loadPlayer(global.wx);
       if (id.includes('data/content')) return content;
       if (id.includes('utils/i18n')) return i18n;
       if (id.includes('utils/audio-access')) return loadModule(path.resolve(__dirname, '../utils/audio-access.js'), {
@@ -215,17 +216,17 @@ assert.match(albumMarkup, /class="audio-cover" src="\{\{album\.cover\}\}"/, 'alb
   assert.equal(playback.created, 1, 'attraction audio context must only be created after explicit play tap');
   assert.equal(playback.played, 1);
   detail.playPreview();
-  assert.equal(playback.created, 2);
+  assert.equal(playback.created, 1, 'pages share one global background engine');
   assert.equal(playback.played, 2);
   detail.onHide(); detail.onUnload();
-  assert.equal(playback.destroyed, 2);
+  assert.equal(playback.destroyed, 0, 'page unload never destroys the global background engine');
   const demo = pageFrom('pages/audio/detail.js');
   const beforeDemoRequests = requests.length;
   demo.onLoad({ attractionId: 'acropolis', trackId: 'demo-spot', category: 'online' }); await tick();
   assert.equal(demo.data.demoMode, true);
   assert.equal(requests.length, beforeDemoRequests + 1, 'demo only requests public content, never access');
   demo.playPreview();
-  assert.equal(playback.created, 2, 'demo never creates an audio context');
+  assert.equal(playback.created, 1, 'demo never creates an audio context');
   demo.onUnload();
 
   response = { ...response, attractions: response.attractions.map((spot) => spot.id === 'acropolis' ? { ...spot, audioGuides: [] } : spot) };
@@ -267,10 +268,13 @@ assert.match(albumMarkup, /class="audio-cover" src="\{\{album\.cover\}\}"/, 'alb
   failAccess = true;
   const accessFailure = pageFrom('pages/audio/detail.js');
   accessFailure.onLoad({ attractionId: 'acropolis', trackId: 'acropolis-1' }); await tick();
-  assert.equal(accessFailure.data.accessError, false, 'access has not been requested before the play tap');
+  assert.equal(accessFailure.data.accessError, false, 'returning binds the continuing playback session');
+  assert.equal(accessFailure.data.playing, true, 'page unload did not stop the global engine');
+  accessFailure.onPlayerToggle();
+  accessFailure.data.access.fullUrlValidUntil = Date.now() - 1;
   accessFailure.playPreview();
   assert.equal(accessFailure.data.accessError, true, 'access failure shows retry rather than fake playback');
-  assert.equal(playback.created, 3);
+  assert.equal(playback.created, 1, 'all audio pages keep using the same background engine');
   accessFailure.onUnload();
   failAccess = false;
 

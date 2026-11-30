@@ -328,6 +328,8 @@ Page({
   },
 
   onVideoPlay() {
+    const app = getApp();
+    if (app.pauseAudioForVideo) app.pauseAudioForVideo();
     if (this.data.isVideoUnlocked) return;
     this._pauseVideoTrial();
     if (!this.data.paidConfig.configured) {

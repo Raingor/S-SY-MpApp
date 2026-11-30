@@ -29,6 +29,7 @@
     "pages/city/index",
     "pages/city/spots"
   ],
+  "requiredBackgroundModes": ["audio"],
   "usingComponents": {
     "sy-share-preview": "/components/share-preview/share-preview",
     "guide-video-sheet": "/components/guide-video-sheet/guide-video-sheet"

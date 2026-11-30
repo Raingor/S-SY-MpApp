@@ -46,6 +46,10 @@ Component({
     }
   },
   methods: {
+    onMediaPlay() {
+      const app = getApp();
+      if (app.pauseAudioForVideo) app.pauseAudioForVideo();
+    },
     setAccessState(next) {
       this.setData(next);
       this.triggerEvent('accesschange', { state: next.state, videoId: this._video && this._video.id });

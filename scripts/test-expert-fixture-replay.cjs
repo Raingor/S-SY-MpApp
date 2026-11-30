@@ -67,7 +67,7 @@ let mediaCases = 0;
       p.playPreview();
       assert.equal(p.data.fullPlayback, expectedFull, c.name + ': playback follows server authorization');
       assert.equal(p.audio.src, 'https://fixture.invalid' + (expectedFull ? raw.fullUrl : raw.previewUrl));
-      assert.equal(Boolean(p._previewTimer), !expectedFull);
+      assert.equal(Boolean(p._previewTimer), false, 'background previews rely on clipped resources, never page timers');
       p.stop();
     } else if (requestPath === '/api/miniprogram/orders' && body.productType !== 'annualMembership') {
       // Old city/sight provider fixtures returned 201. The new client must still block them.

@@ -31,6 +31,7 @@ const wx = {
   createInnerAudioContext() { throw new Error('Audio context should not be needed to render the intro'); }
 };
 const modules = {
+  '../../utils/audio-player': require('./helpers/background-audio.cjs').loadPlayer(wx),
   '../../data/content': {
     loadContent(callback) { callback({}, { source: 'remote', status: 'ready' }); },
     getAttraction() { return spot; },

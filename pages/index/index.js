@@ -5,6 +5,7 @@ const { buildShareCard } = require('../../utils/share');
 const i18n = require('../../utils/i18n');
 const { getLuxuryCards } = require('../../data/luxury');
 const { getHomeAudioPreview } = require('../../utils/home-audio');
+const player = require('../../utils/audio-player');
 const { asset } = require('../../utils/asset-url');
 const CHANNELS_USER_NAME = 'sphh8gpNu8tw4yv';
 // 六大服务入口统一使用 iconfont 线性图标；后台新增的自定义入口仍回退 iconImage。
@@ -99,20 +100,23 @@ Page({
   },
 
   getRouteAudioContext() {
-    if (!this.routeAudioContext) {
-      const audio = wx.createInnerAudioContext();
-      audio.autoplay = false;
-      // 语音导览是用户主动点击播放的内容，不受 iOS 静音拨片影响。
-      audio.obeyMuteSwitch = false;
-      audio.onPlay(() => this.onRouteAudioPlay());
-      audio.onPause(() => this.onRouteAudioPause());
-      audio.onStop(() => this.onRouteAudioPause());
-      audio.onTimeUpdate(() => this.onRouteAudioTimeUpdate());
-      audio.onEnded(() => this.onRouteAudioEnded());
-      audio.onError(() => this.onRouteAudioError());
-      this.routeAudioContext = audio;
-    }
+    this.routeAudioContext = player.engine();
+    this.bindRouteAudio();
     return this.routeAudioContext;
+  },
+
+  bindRouteAudio() {
+    if (this._unsubscribeRouteAudio || this.routeAudioHidden) return;
+    this._unsubscribeRouteAudio = player.subscribe((state) => {
+      if (!state || !this.routeAudioTrack || state.trackId !== this.routeAudioTrack.id) {
+        this.setData({ routeAudioPlaying: false, routeAudioLoading: false });
+        return;
+      }
+      this.setData({ routeAudioPlaying: state.playing, routeAudioLoading: state.loading, routeAudioCurrentTime: this.formatAudioTime(state.position), routeAudioProgress: state.duration ? Math.min(100, state.position / state.duration * 100) : 0, routeAudioPreviewEnded: state.completed });
+      if (state.error && !this.routeAudioLastError) wx.showToast({ title: state.error === 'preview-not-clipped' ? this.data.i18n.heritage.previewUnavailable : this.data.i18n.routeAudio.error, icon: 'none' });
+      if (state.error) this.routeAudioSource = '';
+      this.routeAudioLastError = state.error;
+    });
   },
 
   onRouteAudioToggle() {
@@ -120,7 +124,7 @@ Page({
     if (this.data.routeAudioPreviewEnded) {
       return wx.showToast({ title: this.data.i18n.routeAudio.ended, icon: 'none' });
     }
-    if (this.data.routeAudioPlaying) return this.getRouteAudioContext().pause();
+    if (this.data.routeAudioPlaying) return player.pause();
     if (this.routeAudioSource) return this.playRouteAudio();
     this.loadRouteAudio();
   },
@@ -134,8 +138,8 @@ Page({
       const preview = state && state.source === 'remote' && state.status === 'ready' ? getHomeAudioPreview(data, app.globalData.apiBase) : null;
       if (!preview) return this.onRouteAudioError(this.data.i18n.routeAudio.unavailable);
       this.routeAudioSource = preview.previewUrl;
-      const audio = this.getRouteAudioContext();
-      audio.src = this.routeAudioSource;
+      this.routeAudioTrack = { id: 'home:' + preview.kind + ':' + preview.sourceAudioId, title: this.data.i18n.routeAudio.title, durationSeconds: preview.previewSeconds, audioVersion: preview.version || preview.previewSeconds };
+      this.getRouteAudioContext();
       this.setData({ routeAudioPreviewSeconds: preview.previewSeconds, routeAudioDuration: this.formatAudioTime(preview.previewSeconds) });
       this.updateRouteAudioCopy();
       this.playRouteAudio();
@@ -143,11 +147,11 @@ Page({
   },
 
   playRouteAudio() {
+    if (this.routeAudioHidden || !this.routeAudioTrack) return;
     this.routeAudioIgnoringStopErrors = false;
-    this.setData({ routeAudioLoading: true });
-    if (this.routeAudioStartTimer) clearTimeout(this.routeAudioStartTimer);
-    this.routeAudioStartTimer = setTimeout(() => this.onRouteAudioError(), 10000);
-    this.getRouteAudioContext().play();
+    this.getRouteAudioContext();
+    player.play({ track: this.routeAudioTrack, mode: 'preview', source: this.routeAudioSource, title: this.data.i18n.routeAudio.title, previewSeconds: this.data.routeAudioPreviewSeconds, restart: Boolean(this.routeAudioRestartRequested) });
+    this.routeAudioRestartRequested = false;
   },
 
   onRouteAudioError(message) {
@@ -155,16 +159,14 @@ Page({
     this.cancelRouteAudioPending();
     this.routeAudioSource = '';
     this.routeAudioIgnoringStopErrors = true;
-    if (this.routeAudioContext) this.routeAudioContext.stop();
+    if (this.routeAudioTrack) player.stop(this.routeAudioTrack.id);
     this.setData({ routeAudioPlaying: false, routeAudioLoading: false, routeAudioCurrentTime: '0:00', routeAudioProgress: 0 });
     wx.showToast({ title: message || this.data.i18n.routeAudio.error, icon: 'none' });
   },
 
   cancelRouteAudioPending() {
     this.routeAudioRequestId = (this.routeAudioRequestId || 0) + 1;
-    if (this.routeAudioStartTimer) clearTimeout(this.routeAudioStartTimer);
     if (this.routeAudioRestartTimer) clearTimeout(this.routeAudioRestartTimer);
-    this.routeAudioStartTimer = null;
     this.routeAudioRestartTimer = null;
     this.setData({ routeAudioLoading: false });
   },
@@ -173,67 +175,16 @@ Page({
     this.setData({ routeAudioPreviewNote: this.data.i18n.routeAudio.preview.replace('{duration}', this.data.routeAudioDuration) });
   },
 
-  onRouteAudioPlay() {
-    if (this.routeAudioHidden || this.data.routeAudioPreviewEnded) {
-      if (this.routeAudioContext) this.routeAudioContext.pause();
-      return;
-    }
-    if (this.routeAudioRestartTimer) {
-      clearTimeout(this.routeAudioRestartTimer);
-      this.routeAudioRestartTimer = null;
-    }
-    if (this.routeAudioStartTimer) clearTimeout(this.routeAudioStartTimer);
-    this.routeAudioStartTimer = null;
-    this.setData({ routeAudioPlaying: true, routeAudioLoading: false });
-  },
-
-  onRouteAudioPause() {
-    if (this.routeAudioStartTimer) clearTimeout(this.routeAudioStartTimer);
-    this.routeAudioStartTimer = null;
-    this.setData({ routeAudioPlaying: false, routeAudioLoading: false });
-  },
-
-  onRouteAudioTimeUpdate() {
-    if (this.routeAudioHidden) return;
-    if (this.routeAudioStartTimer) clearTimeout(this.routeAudioStartTimer);
-    this.routeAudioStartTimer = null;
-    const audio = this.routeAudioContext;
-    const currentTime = Number(audio && audio.currentTime) || 0;
-    if (this.data.routeAudioPreviewEnded) return;
-    const limit = this.data.routeAudioPreviewSeconds;
-    if (currentTime < limit) {
-      return this.setData({
-        routeAudioPlaying: true,
-        routeAudioLoading: false,
-        routeAudioCurrentTime: this.formatAudioTime(currentTime),
-        routeAudioProgress: Math.min(100, currentTime / limit * 100)
-      });
-    }
-    this.getRouteAudioContext().pause();
-    this.setData({
-      routeAudioPreviewEnded: true,
-      routeAudioPlaying: false,
-      routeAudioCurrentTime: this.data.routeAudioDuration,
-      routeAudioProgress: 100
-    });
-    wx.showToast({ title: this.data.i18n.routeAudio.ended, icon: 'none' });
-  },
-
-  onRouteAudioEnded() {
-    if (this.routeAudioStartTimer) clearTimeout(this.routeAudioStartTimer);
-    this.routeAudioStartTimer = null;
-    this.setData({ routeAudioPlaying: false, routeAudioLoading: false, routeAudioPreviewEnded: true, routeAudioCurrentTime: this.data.routeAudioDuration, routeAudioProgress: 100 });
-  },
-
   onRouteAudioMore() {
     wx.navigateTo({ url: '/pages/knowledge/knowledge?panel=1&track=deep' });
   },
 
   onRouteAudioRestart() {
     this.cancelRouteAudioPending();
-    const audio = this.getRouteAudioContext();
+    this.getRouteAudioContext();
     this.routeAudioIgnoringStopErrors = true;
-    audio.stop();
+    this.routeAudioRestartRequested = true;
+    if (this.routeAudioTrack) player.stop(this.routeAudioTrack.id);
     this.setData({
       routeAudioPlaying: false,
       routeAudioCurrentTime: '0:00',
@@ -253,19 +204,17 @@ Page({
     this.routeAudioHidden = true;
     this.cancelRouteAudioPending();
     this.routeAudioIgnoringStopErrors = true;
-    if (this.routeAudioContext) {
-      this.routeAudioContext.destroy();
-      this.routeAudioContext = null;
-    }
+    player.checkpoint();
+    if (this._unsubscribeRouteAudio) this._unsubscribeRouteAudio();
+    this._unsubscribeRouteAudio = null;
   },
 
   onHide() {
     this.routeAudioHidden = true;
     this.cancelRouteAudioPending();
-    if (this.routeAudioContext) {
-      this.routeAudioContext.pause();
-    }
-    this.setData({ routeAudioPlaying: false });
+    player.checkpoint();
+    if (this._unsubscribeRouteAudio) this._unsubscribeRouteAudio();
+    this._unsubscribeRouteAudio = null;
   },
 
   formatAudioTime(seconds) {
@@ -286,6 +235,8 @@ Page({
 
   onShow() {
     this.routeAudioHidden = false;
+    player.onShow();
+    this.bindRouteAudio();
     this.applyLocale();
     this.applyRemoteContent();
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {

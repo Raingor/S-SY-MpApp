@@ -33,7 +33,7 @@ assert.match(albumStyles, /\.audio-cover\s*\{[^}]*width:\s*220rpx;[^}]*height:\s
 assert.match(albumJs, /onStartAlbum\(\)/);
 assert.match(albumJs, /autoplay=1/);
 assert.match(playerJs, /this\.autoPlayRequested = this\.params\.autoplay === '1'/);
-assert.match(playerJs, /if \(track && track\.previewUrl && !demoMode\) this\.playPreview\(\)/);
+assert.match(playerJs, /!this\.data\.resumeAvailable && !this\.data\.completed/, 'autoplay never discards a checkpoint or completion state');
 assert.match(knowledgeMarkup, /class="knowledge-product-search knowledge-album-search card"/);
 assert.match(knowledgeStyles, /\.knowledge-album-search\s*\{\s*margin-bottom:\s*24rpx;\s*\}/);
 assert.match(knowledgeStyles, /\.heritage-albums\s*\{[^}]*padding:\s*0 32rpx/s);

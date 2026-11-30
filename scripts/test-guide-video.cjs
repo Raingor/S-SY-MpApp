@@ -110,7 +110,7 @@ const full = { statusCode: 200, data: { access: 'full', playUrl: 'https://oss.fi
 const loginLocked = { statusCode: 200, data: { access: 'locked', reason: 'MINIPROGRAM_LOGIN_REQUIRED' } };
 const purchaseLocked = { statusCode: 200, data: { access: 'locked', reason: 'VIDEO_PURCHASE_REQUIRED', product: { productType: 'guideVideo', price: 168, currency: 'CNY', enabled: true } } };
 
-const pageRequire = (id) => id.endsWith('data/content') ? content : id.endsWith('utils/i18n') ? i18n : id.endsWith('audio-access') ? loadModule('utils/audio-access.js') : id.endsWith('paid-content') ? paid : id.endsWith('guide-video') ? guideVideo : id.endsWith('utils/auth') ? loadModule('utils/auth.js') : id.endsWith('utils/navigation') ? { goBack() {} } : id.endsWith('utils/share') ? loadModule('utils/share.js') : {};
+const pageRequire = (id) => id.endsWith('audio-player') ? require('./helpers/background-audio.cjs').loadPlayer(wx) : id.endsWith('data/content') ? content : id.endsWith('utils/i18n') ? i18n : id.endsWith('audio-access') ? loadModule('utils/audio-access.js') : id.endsWith('paid-content') ? paid : id.endsWith('guide-video') ? guideVideo : id.endsWith('utils/auth') ? loadModule('utils/auth.js') : id.endsWith('utils/navigation') ? { goBack() {} } : id.endsWith('utils/share') ? loadModule('utils/share.js') : {};
 
 async function flush(times = 6) { for (let i = 0; i < times; i++) await Promise.resolve(); }
 

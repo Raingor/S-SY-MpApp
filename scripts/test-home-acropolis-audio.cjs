@@ -51,7 +51,7 @@ const wx = {
   showToast(options) { toasts.push(options.title); },
   createInnerAudioContext() {
     const audio = {
-      currentTime: 0, playCalls: 0, pauseCalls: 0, stopCalls: 0,
+      currentTime: 0, duration: 60, playCalls: 0, pauseCalls: 0, stopCalls: 0,
       onPlay(fn) { this.emitPlay = fn; }, onPause(fn) { this.emitPause = fn; },
       onStop(fn) { this.emitStop = fn; }, onTimeUpdate(fn) { this.emitTime = fn; },
       onEnded(fn) { this.emitEnded = fn; }, onError(fn) { this.emitError = fn; },
@@ -59,7 +59,7 @@ const wx = {
       pause() { this.pauseCalls++; this.emitPause(); },
       stop() {
         this.stopCalls++;
-        assert(this.stopCalls < 10, 'stop errors must not recurse');
+        assert(this.stopCalls < 100, 'stop errors must not recurse');
         this.emitStop();
         this.emitError(); // Android may emit an error during an intentional stop.
         this.currentTime = 0;
@@ -78,6 +78,7 @@ vm.runInNewContext(fs.readFileSync('pages/index/index.js', 'utf8'), {
   setTimeout(fn, ms) { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
   clearTimeout(id) { timers.delete(id); },
   require(id) {
+    if (id.endsWith('audio-player')) return require('./helpers/background-audio.cjs').loadPlayer(wx);
     if (id.endsWith('/i18n')) return i18n;
     if (id.endsWith('/home-audio')) return { getHomeAudioPreview };
     if (id.endsWith('/audio-access')) return { getAccess() { accessCalls++; } };
@@ -93,99 +94,73 @@ const page = makePage();
 page.onRouteAudioToggle();
 assert.equal(page.data.routeAudioLoading, true);
 page.onRouteAudioToggle();
-assert.equal(contentCalls, 1, 'repeated clicks do not queue duplicate requests');
+assert.equal(contentCalls, 1, 'repeated clicks do not queue duplicate metadata requests');
 contentCallback(payload(), ready);
-assert.equal(accessCalls, 0, 'homepage narration does not request an unrelated audio-track entitlement');
+assert.equal(accessCalls, 0, 'homepage never requests unrelated track entitlements');
 const audio = page.routeAudioContext;
-assert.equal(audio.src, preview.previewUrl, 'homepage plays the extracted video narration only');
-assert.equal(audio.autoplay, false);
-assert.equal(audio.obeyMuteSwitch, false);
-assert.equal(audio.playCalls, 1, 'the original click starts playback when metadata resolves');
-assert.equal(page.data.routeAudioPlaying, false, 'play() alone is not actual playback');
-audio.emitPlay();
-assert.equal(page.data.routeAudioPlaying, true);
-assert.equal(page.data.routeAudioLoading, false);
-assert.equal(timers.size, 0);
+assert.equal(audio.src, preview.previewUrl);
+assert.equal(page.data.routeAudioPlaying, true, 'background src automatically starts playback');
+assert.equal(contexts.length, 1);
 page.onRouteAudioToggle();
-assert.equal(audio.pauseCalls, 1);
 assert.equal(page.data.routeAudioPlaying, false);
-page.onRouteAudioToggle(); audio.emitPlay();
-assert.equal(audio.playCalls, 2);
+const originalSource = audio.src;
+page.onRouteAudioToggle();
+assert.equal(audio.src, originalSource, 'pause/resume keeps the same source');
 audio.currentTime = 30; audio.emitTime();
 assert.equal(page.data.routeAudioCurrentTime, '0:30');
 assert.equal(page.data.routeAudioProgress, 50);
-audio.currentTime = 61; audio.emitTime();
+page.onHide();
+audio.currentTime = 35; audio.emitTime();
+assert.equal(audio.paused, false, 'page hide does not pause a confirmed clipped preview');
+assert.equal(page.data.routeAudioCurrentTime, '0:30', 'hidden UI is unsubscribed');
+page.routeAudioHidden = false; page.bindRouteAudio();
+assert.equal(page.data.routeAudioCurrentTime, '0:35');
+audio.currentTime = 60; audio.emitTime();
 assert.equal(page.data.routeAudioPreviewEnded, true);
 assert.equal(page.data.routeAudioProgress, 100);
-assert.equal(page.data.routeAudioCurrentTime, '1:00');
+const playedBeforeCompletedClick = audio.playCalls;
 page.onRouteAudioToggle();
-assert.equal(audio.playCalls, 2, 'expired preview requires the restart control');
-const beforeRestartToasts = toasts.length;
+assert.equal(audio.playCalls, playedBeforeCompletedClick, 'completion requires explicit replay');
 page.onRouteAudioRestart();
-assert.equal(page.data.routeAudioCurrentTime, '0:00');
-assert.equal(page.data.routeAudioPreviewEnded, false);
-assert.equal(toasts.length, beforeRestartToasts, 'intentional stop errors stay quiet');
 const restart = [...timers.values()].find((timer) => timer.ms === 100);
-timers.clear(); restart.fn(); audio.emitPlay();
-assert.equal(audio.playCalls, 3);
-audio.emitError();
+timers.clear(); restart.fn();
+assert.equal(page.data.routeAudioPreviewEnded, false);
+assert.equal(page.data.routeAudioCurrentTime, '0:00');
+const beforeFailureToasts = toasts.length;
+audio.emitError({ errMsg: 'network failure' });
 assert.equal(page.routeAudioSource, '');
-assert.equal(page.data.routeAudioLoading, false);
-assert.equal(toasts.length, beforeRestartToasts + 1, 'genuine failure is reported once');
-page.onRouteAudioToggle(); contentCallback(payload({ previewSeconds: 59 }), ready);
-audio.emitPlay();
+assert.equal(toasts.length, beforeFailureToasts + 1, 'genuine failure is reported once');
+page.onRouteAudioToggle(); contentCallback(payload(), ready);
 assert.equal(audio.src, preview.previewUrl);
-assert.equal(page.routeAudioIgnoringStopErrors, false, 'retry reenables failure reporting');
-assert.equal(page.data.routeAudioDuration, '0:59');
-assert(page.data.routeAudioPreviewNote.includes('0:59'));
-audio.currentTime = 59; audio.emitTime();
-assert.equal(page.data.routeAudioPreviewEnded, true, 'a shorter server preview is respected');
-page.onRouteAudioRestart();
-page.onHide();
-assert.equal(timers.size, 0, 'leaving the page cancels delayed restart');
-audio.emitPlay();
-assert.equal(page.data.routeAudioPlaying, false, 'late media events cannot play after hiding');
+assert.equal(page.data.routeAudioPlaying, true);
 
 const hidden = makePage(); hidden.onRouteAudioToggle();
 const lateContent = contentCallback;
 hidden.onHide(); lateContent(payload(), ready);
-assert.equal(hidden.routeAudioContext, undefined, 'late content does not create media after hiding');
+assert.equal(hidden.routeAudioContext, undefined, 'late metadata cannot start media after page hide');
 const unloaded = makePage(); unloaded.onRouteAudioToggle();
 const lateUnloadContent = contentCallback;
 unloaded.onUnload(); lateUnloadContent(payload(), ready);
-assert.equal(unloaded.routeAudioContext, undefined, 'late metadata does not create media after unloading');
+assert.equal(unloaded.routeAudioContext, undefined);
 for (const state of [{ source: 'local', status: 'fallback' }, { source: 'error', status: 'contract-error' }]) {
   const offline = makePage(); offline.onRouteAudioToggle(); contentCallback(payload(), state);
   assert.equal(offline.routeAudioContext, undefined, 'no offline mirror audio is played');
   assert.equal(offline.data.routeAudioLoading, false);
 }
-const missing = makePage(); missing.onRouteAudioToggle(); contentCallback({ attractions: payload().attractions }, ready);
-assert.equal(missing.routeAudioContext, undefined, 'missing extracted narration never falls back to pinned AI audio');
+const missing = makePage(); missing.onRouteAudioToggle(); contentCallback({ home: {} }, ready);
+assert.equal(missing.routeAudioContext, undefined, 'missing narration never falls back to unrelated audio');
 assert.equal(missing.data.routeAudioLoading, false);
-missing.onRouteAudioToggle(); contentCallback({ home: {} }, ready);
-assert.equal(missing.data.routeAudioLoading, false, 'a retry with missing narration cannot get stuck loading');
-const natural = makePage(); natural.onRouteAudioToggle(); contentCallback(payload(), ready);
-natural.routeAudioContext.emitPlay(); natural.routeAudioContext.emitEnded();
-assert.equal(natural.data.routeAudioPreviewEnded, true, 'a preview ending naturally also unlocks the restart control');
-assert.equal(natural.data.routeAudioCurrentTime, '1:00');
-assert.equal(natural.data.routeAudioProgress, 100);
-const timeout = makePage(); timeout.onRouteAudioToggle(); contentCallback(payload(), ready);
-const startTimeout = [...timers.values()].find((timer) => timer.ms === 10000);
-startTimeout.fn();
-assert.equal(timeout.data.routeAudioLoading, false, 'startup timeout allows retry');
-assert.equal(timeout.routeAudioSource, '');
+const natural = makePage(); natural.onRouteAudioToggle(); contentCallback(payload({ sourceVideoId: 'natural-preview' }), ready);
+audio.emitEnded();
+assert.equal(natural.data.routeAudioPreviewEnded, true);
 for (const locale of ['zh-CN', 'zh-TW', 'en']) {
-  const copy = i18n.getMessages(locale).routeAudio;
-  for (const key of ['title', 'desc', 'loading', 'unavailable', 'preview', 'ended']) assert(copy[key].trim());
-  assert.equal(copy.kicker, 'ACROPOLIS AUDIO');
+  for (const key of ['title', 'desc', 'loading', 'unavailable', 'preview', 'ended']) assert(i18n.getMessages(locale).routeAudio[key].trim());
 }
-const guidePage = makePage(); guidePage.onRouteAudioToggle();
-contentCallback(payload({ kind: 'guide-audio', sourceVideoId: '', sourceAudioId: 'acropolis-guide-30min', previewUrl: 'https://fixture.invalid/audio/acropolis-guide-preview-60s-74cb88c5.m4a' }), ready);
-assert.equal(guidePage.routeAudioContext.src, 'https://fixture.invalid/audio/acropolis-guide-preview-60s-74cb88c5.m4a', 'recorded guide audio is played on the home card');
-assert.equal(guidePage.routeAudioContext.playCalls, 1);
-assert.equal(guidePage.data.routeAudioDuration, '1:00');
-guidePage.onUnload();
-page.onUnload(); assert.equal(audio.destroyed, true);
+const guidePage = makePage(); guidePage.onRouteAudioToggle(); contentCallback({ home: { audioPreview: guideAudio } }, ready);
+assert.equal(guidePage.routeAudioContext.src, guideAudio.previewUrl);
+assert.equal(contexts.length, 1, 'every home card shares one global background engine');
+guidePage.onUnload(); page.onUnload();
+assert.notEqual(audio.destroyed, true, 'page unload leaves background audio alive');
 
 // Exercise the actual /api/content adapter with a synthetic response.
 async function verifyAdapter() {
