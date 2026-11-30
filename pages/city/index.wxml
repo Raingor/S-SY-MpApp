@@ -33,7 +33,7 @@
 
   <!-- 深色内容区（占位说明） -->
   <view class="city-note">
-    <view class="city-note-kicker">WHAT'S INSIDE</view>
+    <view class="city-note-kicker">{{i18n.contentPage.cityInsideKicker}}</view>
     <view class="city-note-text">{{i18n.contentPage.cityInside}}</view>
   </view>
 
