@@ -76,12 +76,10 @@ const ids = (page) => Array.from(page.data.visibleItems, (item) => item.id);
   assert.deepEqual(Array.from(collection.data.items, (item) => item.id), ['regular', 'string-pin', 'pinned-a', 'legacy', 'pinned-demo', 'pinned-b'], 'source order is preserved');
   assert.equal(content.getAttraction('acropolis').audioGuides.find((item) => item.id === 'pinned-a').isPinned, true, 'public content adapter retains the pin field');
 
-  collection.onFilterTap({ currentTarget: { dataset: { filter: 'audio' } } });
-  assert.deepEqual(ids(collection), ['pinned-a', 'pinned-b', 'regular', 'string-pin', 'legacy'], 'audio filter retains pin priority');
   collection.onSearchInput({ detail: { value: 'needle' } });
   assert.deepEqual(ids(collection), ['pinned-a', 'legacy'], 'search retains pin priority');
   collection.onSearchInput({ detail: { value: '' } });
-  collection.onFilterTap({ currentTarget: { dataset: { filter: 'all' } } });
+  assert.deepEqual(ids(collection), ['pinned-a', 'pinned-demo', 'pinned-b', 'regular', 'string-pin', 'legacy'], 'clearing search restores all eligible items, including demo audio');
 
   for (const language of ['zh-TW', 'en']) {
     locale = language;
@@ -106,5 +104,5 @@ const ids = (page) => Array.from(page.data.visibleItems, (item) => item.id);
   response.attractions[0].audioGuides = [];
   collection.onShow(); await tick();
   assert.deepEqual(ids(collection), [], 'unpublished/removed records clear on refresh');
-  console.log(`PASS: pinned ordering, stable groups, public adapter, search/filter, locales, unpin refresh, category isolation and navigation; ${requests} fixture GETs, 0 real requests`);
+  console.log(`PASS: pinned ordering, stable groups, public adapter, search, locales, unpin refresh, category isolation and navigation; ${requests} fixture GETs, 0 real requests`);
 })().catch((error) => { console.error(error); process.exitCode = 1; });

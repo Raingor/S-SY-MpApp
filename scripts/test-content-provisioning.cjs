@@ -248,7 +248,7 @@ async function boot(page, args) {
   await boot(onlineList, { attractionId: 'newspot', category: 'online' });
   assert.deepEqual(onlineList.data.visibleItems.map((i) => i.id), ['new-online'], '线上讲解列表出现新音轨');
   assert.equal(onlineList.data.visibleItems[0].pointId, 'newpoint', '线上音轨绑定到新讲解点');
-  assert.equal(onlineList.data.visibleItems[0].hasAudio, true, '线上音轨标记为可播放');
+  assert.equal(onlineList.data.visibleItems[0].previewUrl, '/api/miniprogram/audio/new-online/preview', '线上音轨保留可播放的试听地址');
 
   const expertList = pageFrom('pages/audio/collection.js');
   await boot(expertList, { attractionId: 'newspot', category: 'expert' });

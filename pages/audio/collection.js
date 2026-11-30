@@ -13,7 +13,7 @@ function audioAccessLabel(item, heritage, locale) {
 }
 
 Page({
-  data: { statusBarHeight: 20, locale: 'zh-CN', i18n: i18n.getMessages(), category: 'online', title: '', spotName: '', items: [], visibleItems: [], searchText: '', filter: 'all', demoData: false, loading: true, failed: false },
+  data: { statusBarHeight: 20, locale: 'zh-CN', i18n: i18n.getMessages(), category: 'online', title: '', spotName: '', items: [], visibleItems: [], searchText: '', demoData: false, loading: true, failed: false },
   onShareAppMessage() {
     return buildShareCard('/pages/audio/collection?attractionId=' + encodeURIComponent(this.attractionId || '') + '&category=' + encodeURIComponent(this.category || 'online'), this);
   },
@@ -50,7 +50,7 @@ Page({
         String(item.attractionId) === String(spot.id) && !item.albumId && (!item.status || item.status === 'published') &&
         (item.isDemo === true || item.previewUrl)).map((item) => {
         const point = (spot.exhibits || []).find((row) => String(row.id) === String(item.exhibitId));
-        return { ...item, pointId: point && point.id || '', displayTitle: localized(item, 'title', this.data.locale), displayDescription: localized(item, 'description', this.data.locale), displayImage: item.cover || (point && point.image) || spot.image || '', accessLabel: audioAccessLabel(item, this.data.i18n.heritage, this.data.locale), hasAudio: item.isDemo !== true && Boolean(item.previewUrl) };
+        return { ...item, pointId: point && point.id || '', displayTitle: localized(item, 'title', this.data.locale), displayDescription: localized(item, 'description', this.data.locale), displayImage: item.cover || (point && point.image) || spot.image || '', accessLabel: audioAccessLabel(item, this.data.i18n.heritage, this.data.locale) };
       });
       this.setData({ items, demoData: items.some((item) => item.isDemo === true), loading: false, failed: false, spotName: localized(spot, 'name', this.data.locale) });
       this.localize();
@@ -62,18 +62,14 @@ Page({
       (this.category === 'expert' ? this.data.i18n.heritage.expert : this.data.i18n.heritage.online);
     const items = (this.data.items || []).map((item) => ({ ...item, displayTitle: localized(item, 'title', this.data.locale), displayDescription: localized(item, 'description', this.data.locale), accessLabel: audioAccessLabel(item, this.data.i18n.heritage, this.data.locale) }));
     this.setData({ title, spotName: localized(this.spot, 'name', this.data.locale), items });
-    this.applyFilter();
+    this.applySearch();
   },
-  onSearchInput(e) { this.setData({ searchText: e.detail.value || '' }); this.applyFilter(); },
-  onFilterTap(e) { this.setData({ filter: e.currentTarget.dataset.filter || 'all' }); this.applyFilter(); },
-  applyFilter() {
+  onSearchInput(e) { this.setData({ searchText: e.detail.value || '' }); this.applySearch(); },
+  applySearch() {
     const query = String(this.data.searchText || '').trim().toLowerCase();
-    const items = (this.data.items || []).filter((item) => {
-      const matchesQuery = !query || `${item.displayTitle || ''} ${item.displayDescription || ''}`.toLowerCase().includes(query);
-      const matchesFilter = this.data.filter !== 'audio' || item.hasAudio;
-      return matchesQuery && matchesFilter;
-    });
-    // Preserve the API order within each group, including after search/audio filtering.
+    const items = (this.data.items || []).filter((item) =>
+      !query || `${item.displayTitle || ''} ${item.displayDescription || ''}`.toLowerCase().includes(query));
+    // Preserve the API order within each group, including after searching.
     const pinnedItems = items.filter((item) => item.isPinned === true);
     const regularItems = items.filter((item) => item.isPinned !== true);
     this.setData({ visibleItems: pinnedItems.concat(regularItems) });
