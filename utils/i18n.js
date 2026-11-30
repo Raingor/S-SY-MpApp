@@ -400,8 +400,8 @@ Object.assign(messages.en.heritage, { moreCities: 'More cities', collapseCities:
 
 Object.assign(messages['zh-CN'], { serviceFlow: {
   eyebrow: 'CUSTOM ITINERARY', title: '定制旅行服务流程',
-  sub: '中文客服 · 希腊接团 · 全程一对一对接', note: '图内流程时间均以希腊时间为准',
-  laneYou: '您 · 定制旅客', laneCrew: '中文客服团队', laneGreece: '希腊接团团队',
+  sub: '中文客服 · 希腊地接 · 全程一对一对接', note: '图内流程时间均以希腊时间为准',
+  laneYou: '您 · 定制旅客', laneCrew: '中文客服团队', laneGreece: '希腊地接团队',
   stage1: '沟通与规划', stage2: '确认与付款', stage3: '行前与行程',
   steps: [
     { title: '咨询', desc: '沟通定制方向，确认服务流程、签证情况，提供护照首页，明确支付方式。' },
@@ -419,8 +419,8 @@ Object.assign(messages['zh-CN'], { serviceFlow: {
 } });
 Object.assign(messages['zh-TW'], { serviceFlow: {
   eyebrow: 'CUSTOM ITINERARY', title: '定製旅行服務流程',
-  sub: '中文客服 · 希臘接團 · 全程一對一對接', note: '圖內流程時間均以希臘時間為準',
-  laneYou: '您 · 定製旅客', laneCrew: '中文客服團隊', laneGreece: '希臘接團團隊',
+  sub: '中文客服 · 希臘地接 · 全程一對一對接', note: '圖內流程時間均以希臘時間為準',
+  laneYou: '您 · 定製旅客', laneCrew: '中文客服團隊', laneGreece: '希臘地接團隊',
   stage1: '溝通與規劃', stage2: '確認與付款', stage3: '行前與行程',
   steps: [
     { title: '諮詢', desc: '溝通定製方向，確認服務流程、簽證情況，提供護照首頁，明確支付方式。' },
