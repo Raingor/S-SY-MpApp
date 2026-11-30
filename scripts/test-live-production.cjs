@@ -124,19 +124,11 @@ const content = loadModule('../data/content.js');
     }
   }
   assert.ok(statValues > 0, '至少一个城市配置了统计数字');
-  // 适配层对省略/0/负值的安全降级：空值不渲染为 NaN，0 值保留。
+  // 手填统计仍由适配层原样保留；页面展示由城市页测试覆盖，这里不再复制旧的统计栏渲染。
   const adaptedCity = content.getCities({ ...data, cities: [{ id: 'c1', name: 'C', museumCount: 5, guidePointCount: undefined, audioMinutes: 0 }] })[0];
-  const instance = { ...pageLike };
-  function pageLike() {}
-  const cityStats = (function () {
-    const labels = ['a', 'b', 'c'];
-    const values = [adaptedCity.museumCount, adaptedCity.guidePointCount, adaptedCity.audioMinutes];
-    return values
-      .map((value, index) => ({ value, label: labels[index] }))
-      .filter((item) => item.value !== undefined && item.value !== null && String(item.value).trim() !== '')
-      .map((item) => ({ label: item.label, value: typeof item.value === 'number' ? (Number.isInteger(item.value) ? String(item.value).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : String(item.value)) : String(item.value) }));
-  })();
-  assert.deepEqual(cityStats.map((s) => String(s.value)), ['5', '0'], '省略的 guidePointCount 不渲染，0 值保留（页面 applyCity 同逻辑）');
+  assert.equal(adaptedCity.museumCount, 5);
+  assert.equal(adaptedCity.guidePointCount, undefined);
+  assert.equal(adaptedCity.audioMinutes, 0, '0 仍保留在手填字段上，不在这里改成展示值');
 
   console.log('PASS: live production contract — destination category tabs, disabled/unknown category handling, expert video field schema and adapter pass-through, city custom stats normalization');
 })().catch((e) => { console.error('FAIL:', e.message); process.exitCode = 1; });

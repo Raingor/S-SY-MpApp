@@ -1,4 +1,4 @@
-// 城市页统计数字来自后台 city 记录，管理员可自定义；空值/缺省项不再渲染成 "undefined"。
+// 城市页顶部三格只读 city.stats；手填 museumCount／guidePointCount／audioMinutes 不展示。stats 缺失时三格留空。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -36,16 +36,9 @@ function statsFor(spot) {
   return pageFor(spot).stats;
 }
 
-const custom = statsFor(cities[0]);
-assert.equal(custom.map((s) => String(s.value)).join('|'), '13|1,303|2,133', '后台自定义数字按原样展示');
-
-// 后台只填部分字段时，空值不再渲染为 "undefined"。
-const partial = statsFor({ ...cities[0], guidePointCount: undefined, audioMinutes: null });
-assert.equal(partial.map((s) => String(s.value)).join('|'), '13', '缺省/空的统计项不出现 undefined');
-
-// 0 是合法的自定义值，仍然展示。
-const zeros = statsFor({ ...cities[0], museumCount: 0, guidePointCount: 0, audioMinutes: 0 });
-assert.equal(zeros.map((s) => String(s.value)).join('|'), '0|0|0', '0 是合法自定义值，仍展示');
+const handFilledOnly = statsFor(cities[0]);
+assert.equal(handFilledOnly.map((item) => item.value).join('|'), '||', '没有 city.stats 时三格留空，不回退手填 13／1303／2133');
+assert.equal(handFilledOnly.length, 3, '三列版式保留');
 
 const athensLive = {
   id: 'athens',
@@ -56,24 +49,27 @@ const athensLive = {
   stats: { attractionCount: 22, highlightCount: 82, audioMinutes: 87 }
 };
 const zh = pageFor(athensLive, 'zh-CN');
-assert.equal(zh.stats.map((item) => String(item.value)).join('|'), '13|1,303|2,133', '上方统计栏仍用手填字段');
-assert.equal(zh.cityInsideKicker, '22座古迹｜82条必看亮点｜87分钟讲解音频', '内容卡标题读 city.stats');
-assert.equal(pageFor(athensLive, 'zh-TW').cityInsideKicker, '22座古蹟｜82條必看亮點｜87分鐘講解音頻');
-assert.equal(pageFor(athensLive, 'en').cityInsideKicker, '22 historic sites | 82 must-see highlights | 87 minutes of narrated audio');
-assert.equal(pageFor({ museumCount: 13, guidePointCount: 1303, audioMinutes: 2133 }).cityInsideKicker, '', 'stats 缺失时不回退手填数字');
-assert.equal(pageFor({ stats: { attractionCount: 22 } }).cityInsideKicker, '', 'stats 不完整时标题留空');
-assert.equal(pageFor({ stats: { attractionCount: 0, highlightCount: 0, audioMinutes: 0 } }).cityInsideKicker, '0座古迹｜0条必看亮点｜0分钟讲解音频', '0 照实显示');
-assert.equal(translations.getMessages('zh-CN').contentPage.cityInside, '专业编写的图文与语音/视频讲解，按景点逐层展开：先看参观指南，再解锁必看亮点，最后聆听音频导览里的专业介绍与游览攻略。');
-assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'pages/city/index.wxml'), 'utf8'), /i18n\.contentPage\.cityInsideKicker/);
-assert.match(fs.readFileSync(path.join(ROOT, 'pages/city/index.wxml'), 'utf8'), /class="city-note-kicker">\{\{cityInsideKicker\}\}/);
+assert.equal(zh.stats.map((item) => item.value).join('|'), '22|82|87', '雅典顶部三格读 city.stats');
+assert.equal(zh.stats.map((item) => item.label).join('|'), '座古迹|条必看亮点|分钟讲解音频');
+assert.equal(pageFor(athensLive, 'zh-TW').stats.map((item) => item.label).join('|'), '座古蹟|條必看亮點|分鐘講解音頻');
+assert.equal(pageFor(athensLive, 'en').stats.map((item) => item.label).join('|'), 'historic sites|must-see highlights|minutes of audio');
+assert.equal(zh.stats.some((item) => /13|1,303|1303|2,133|2133|100|×/.test(String(item.value))), false, '不回退手填数字、100 或 ×');
 
-for (const locale of ['zh-CN', 'zh-TW', 'en']) {
-  const kicker = translations.getMessages(locale).contentPage.cityInsideKicker;
-  assert.equal(kicker.includes('×'), false, locale + ' 模板不含占位乘号');
-  assert.equal(kicker.includes('100'), false, locale + ' 模板不含写死的 100');
-}
-assert.equal(pageFor({ stats: { attractionCount: '22', highlightCount: 82, audioMinutes: 87 } }).cityInsideKicker, '', '非数字不算已加载');
-assert.equal(pageFor({ stats: { attractionCount: -1, highlightCount: 82, audioMinutes: 87 } }).cityInsideKicker, '', '负数不展示');
+const zeros = pageFor({ stats: { attractionCount: 0, highlightCount: 0, audioMinutes: 0 } }, 'zh-CN');
+assert.equal(zeros.stats.map((item) => item.value).join('|'), '0|0|0', '0 照实显示');
+assert.equal(zeros.stats.map((item) => item.label).join('|'), '座古迹|条必看亮点|分钟讲解音频');
+
+const partial = pageFor({ museumCount: 13, stats: { attractionCount: 22 } });
+assert.equal(partial.stats.map((item) => item.value).join('|'), '22||', '缺字段留空，不回退手填');
+assert.equal(pageFor({ stats: { attractionCount: '22', highlightCount: 82, audioMinutes: 87 } }).stats.map((item) => item.value).join('|'), '|82|87', '非数字不算已加载');
+assert.equal(pageFor({ stats: { attractionCount: -1, highlightCount: 82, audioMinutes: 87 } }).stats.map((item) => item.value).join('|'), '|82|87', '负数不展示');
+
+const cityWxml = fs.readFileSync(path.join(ROOT, 'pages/city/index.wxml'), 'utf8');
+assert.equal(translations.getMessages('zh-CN').contentPage.cityInside, '专业编写的图文与语音/视频讲解，按景点逐层展开：先看参观指南，再解锁必看亮点，最后聆听音频导览里的专业介绍与游览攻略。');
+assert.doesNotMatch(cityWxml, /cityInsideKicker/);
+assert.doesNotMatch(cityWxml, /city-note-kicker/);
+assert.match(cityWxml, /class="city-note-text">\{\{i18n\.contentPage\.cityInside\}\}/);
+assert.equal(Object.prototype.hasOwnProperty.call(zh, 'cityInsideKicker'), false, '内容卡不再重复同一句统计标题');
 
 const payload = {
   cities: [athensLive],
@@ -109,8 +105,8 @@ content.loadContent((data, state) => {
   assert.deepEqual(city.stats, { attractionCount: 22, highlightCount: 82, audioMinutes: 87 }, '适配层保留 city.stats');
   assert.equal(city.museumCount, 13);
   assert.equal(city.guidePointCount, 1303);
-  assert.equal(city.audioMinutes, 2133, '手填分钟数仍只属于统计栏');
-  console.log('PASS: 城市页统计栏仍用后台手填字段；内容卡标题改读 city.stats，缺失时留空');
+  assert.equal(city.audioMinutes, 2133, '手填字段仍从接口保留，但顶部三格不展示');
+  console.log('PASS: 城市页顶部三格读 city.stats；stats 缺失时留空；内容卡不再重复统计标题');
 }, true);
 setImmediate(() => {
   if (!adapted) {
