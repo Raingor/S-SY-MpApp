@@ -8,6 +8,24 @@ const auth = require('../../utils/auth');
 const paid = require('../../utils/paid-content');
 const cityCommerce = require('../../utils/city-commerce');
 
+function cityInsideCount(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? String(value) : '';
+}
+
+// 内容卡标题只读 city.stats 实时统计。缺失时留空，不回退 ×、100 或手填的 museumCount／guidePointCount／audioMinutes。
+function formatCityInsideKicker(city, locale) {
+  const stats = city && city.stats;
+  const attractionCount = cityInsideCount(stats && stats.attractionCount);
+  const highlightCount = cityInsideCount(stats && stats.highlightCount);
+  const audioMinutes = cityInsideCount(stats && stats.audioMinutes);
+  if (attractionCount === '' || highlightCount === '' || audioMinutes === '') return '';
+  const template = (i18n.getMessages(locale).contentPage || {}).cityInsideKicker || '';
+  return template
+    .replace(/\{attractionCount\}/g, attractionCount)
+    .replace(/\{highlightCount\}/g, highlightCount)
+    .replace(/\{audioMinutes\}/g, audioMinutes);
+}
+
 Page({
   data: {
     statusBarHeight: 20,
@@ -15,6 +33,7 @@ Page({
     i18n: i18n.getMessages(),
     city: null,
     stats: [],
+    cityInsideKicker: '',
     cityPriceDisplay: '',
     cityUnlocked: false,
     cityMember: false,
@@ -33,7 +52,7 @@ Page({
     const cities = content.getCities();
     const city = cities.find((item) => item.id === this.cityId) || null;
     if (city) this.applyCity(city, sys.statusBarHeight || 20);
-    else this.setData({ city: null, stats: [] });
+    else this.setData({ city: null, stats: [], cityInsideKicker: '' });
     this.refreshCityCommerce();
     this.reload();
   },
@@ -44,7 +63,7 @@ Page({
       const fresh = content.getCities(data);
       const updated = fresh.find((item) => item.id === this.cityId) || null;
       if (updated) this.applyCity(updated);
-      else this.setData({ city: null, stats: [] });
+      else this.setData({ city: null, stats: [], cityInsideKicker: '' });
       this.refreshCityCommerce();
     }, true);
   },
@@ -72,7 +91,8 @@ Page({
     this.setData({
       statusBarHeight: statusBarHeight || this.data.statusBarHeight,
       city,
-      stats
+      stats,
+      cityInsideKicker: formatCityInsideKicker(city, locale)
     });
   },
 
