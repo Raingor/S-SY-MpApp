@@ -59,7 +59,10 @@ vm.runInNewContext(playerSource, {
 const instance = { ...page, data: structuredClone(page.data), setData(next) { Object.assign(this.data, next); } };
 instance.onLoad({ attractionId: 'spot-1', pointId: 'point-1' });
 assert.equal(instance.data.spotIntro, undefined, 'audio player no longer computes the redundant attraction summary');
-assert.equal(instance.data.title, '讲解点', 'audio heading is unchanged');
+assert.equal(instance.data.title, '音轨', 'audio heading always uses the audio title, not the bound exhibit name');
+assert.equal(instance.data.displayLocation, undefined, 'no period/location subheading data is computed any more');
+assert.doesNotMatch(playerWxml, /audio-track-subtitle/, 'the heading no longer renders a period/location subtitle line');
+assert.doesNotMatch(playerSource, /point \? 'name' : 'title'/, 'a bound exhibit name never replaces the audio title');
 assert.equal(instance.data.trackIntro, '本段音频简介。', 'sight audio keeps its recording introduction');
 instance.data.locale = 'en';
 instance.localize();
@@ -76,4 +79,4 @@ albumPlayer.data.locale = 'zh-CN';
 albumPlayer.localize();
 assert.equal(albumPlayer.data.trackIntro, '专辑简介。', 'album introduction fallback remains available');
 
-console.log('PASS: compact imageless highlights; player omits sight overview while keeping localized recording and episode introductions');
+console.log('PASS: compact imageless highlights; player omits sight overview, keeps localized recording and episode introductions, and always titles a track by its own audio title');

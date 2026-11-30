@@ -270,10 +270,9 @@ Page({
     if (this.data.guideVideos.length) {
       this.setData({ guideVideos: this.data.guideVideos.map((item) => ({ ...item, displayTitle: localized(item, 'title', locale), displayDescription: localized(item, 'description', locale), displayDuration: item.durationSeconds ? Math.max(1, Math.round(item.durationSeconds / 60)) + ' ' + this.data.i18n.heritage.minutes : '' })) });
     }
-    const location = point && point.location;
-    const displayLocation = typeof location === 'string' ? location : [location && location.hall, location && location.floor].filter(Boolean).join(' · ');
     this.setData({
-      title: localized(track && track.isDemo ? track : (point || track), track && track.isDemo ? 'title' : (point ? 'name' : 'title'), locale),
+      // 标题一律取音频标题（后端已统一为「中文（English）」）；讲解点只用于定位与分组，不顶替标题。
+      title: localized(track, 'title', locale),
       description: localized(track && track.isDemo ? track : (point || track), 'description', locale),
       cover: (track && track.cover) || (point && point.image) || this.albumCover || (this.spot && this.spot.image) || '',
       fullActionText: fullActionText(track, this.data.access, this.data.i18n),
@@ -282,7 +281,6 @@ Page({
       durationSeconds: Number(track && track.durationSeconds) || 0,
       remainingTime: formatTime(Math.max(0, (Number(track && track.durationSeconds) || 0) - this.data.currentSeconds)),
       pointTracks: (this.data.pointTracks || []).map((item) => ({ ...item, displayTitle: localized(item, 'title', locale) })),
-      displayLocation,
       // 专辑节目页：显示该集简介（后台每集已录入），无则回退专辑简介。
       trackIntro: localized(track && track.description ? track : (this.album || null), 'description', locale)
     });
