@@ -1,0 +1,17 @@
+- initialize
+
+(node:5800) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `Electron --trace-deprecation ...` to show where the warning was created)
+✔ IDE server has started, listening on http://127.0.0.1:12935
+- preparing
+- Fetching AppID () permissions
+✔ Using AppID: wxe494b50fdb4eed64
+- Upload
+
+┌─────────┬────────────┬─────────────┐
+│ (index) │ size       │ size (Byte) │
+├─────────┼────────────┼─────────────┤
+│ TOTAL   │ '864.4 KB' │ 885141      │
+└─────────┴────────────┴─────────────┘
+
+✔ upload

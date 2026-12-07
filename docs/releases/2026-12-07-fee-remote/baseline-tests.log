@@ -1,0 +1,82 @@
+PASS test-0924-mpapp.cjs
+PASS test-1006-heritage-audio.cjs
+PASS test-attraction-login.cjs
+PASS test-audio-attraction-intro.cjs
+PASS test-audio-layout.cjs
+PASS test-audio-lifecycle.cjs
+PASS test-audio-pinned-order.cjs
+PASS test-audio-stop-error.cjs
+PASS test-back-button-statusbar.cjs
+PASS test-background-audio.cjs
+PASS test-category-reorder.cjs
+PASS test-city-custom-stats.cjs
+PASS test-city-hero-layout.cjs
+PASS test-city-index-price.cjs
+PASS test-content-provisioning.cjs
+PASS test-content-sharing.cjs
+PASS test-destination-badges.cjs
+PASS test-destination-sort-featured.cjs
+PASS test-experience-access-gate.cjs
+PASS test-expert-fixture-replay.cjs
+PASS test-expert-payment-flow.cjs
+PASS test-expert-title-mapping.cjs
+PASS test-expert-video.cjs
+PASS test-guide-video.cjs
+PASS test-home-acropolis-audio.cjs
+PASS test-home-banner-link.cjs
+PASS test-home-channels.cjs
+PASS test-home-guide-card.cjs
+PASS test-humanities-films.cjs
+PASS test-knowledge-content-adapter.cjs
+PASS test-knowledge-panels.cjs
+PASS test-knowledge-published-only.cjs
+PASS test-live-production.cjs
+PASS test-map-zoom.cjs
+PASS test-payment-boundary-mock.cjs
+PASS test-profile-language-sheet.cjs
+PASS test-reference-cta-layout.cjs
+PASS test-remote-images.cjs
+PASS test-route-card-display.cjs
+PASS test-section-visibility.cjs
+FAIL test-service-flow.cjs
+node:assert:152
+  throw new AssertionError(obj);
+  ^
+
+AssertionError [ERR_ASSERTION]: zh-CN: planner fees match the service chart
++ actual - expected
+
+  [
+-   '¥188',
+-   '¥288',
+    '¥388',
++   '¥588',
++   '¥788',
++   '¥1168'
+-   '¥488'
+  ]
+
+    at Object.<anonymous> (/Users/mac-2312-r/orca/workspaces/S-SY-MpApp/sy-fee-mpapp/scripts/test-service-flow.cjs:44:10)
+    at Module._compile (node:internal/modules/cjs/loader:1871:14)
+    at Object.load [as .js] (/Users/mac-2312-r/orca/workspaces/S-SY-MpApp/sy-fee-mpapp/scripts/helpers/register-mini-program.cjs:10:12)
+    at Module.load (node:internal/modules/cjs/loader:1594:32)
+    at Module._load (node:internal/modules/cjs/loader:1396:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:255:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: [ '¥388', '¥588', '¥788', '¥1168' ],
+  expected: [ '¥188', '¥288', '¥388', '¥488' ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0
+PASS test-share-cards.cjs
+PASS test-share-previews.cjs
+PASS test-travel-guide-content.cjs
+PASS test-vehicle-service.cjs
+PASS test-visitor-links.cjs
+PASS test-website-contract.cjs
+46/47 checks passed
