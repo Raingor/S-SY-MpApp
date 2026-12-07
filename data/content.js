@@ -525,6 +525,14 @@ function localizeShareCard(card, locale = 'zh-CN') {
   };
 }
 
+function adaptServiceFlow(remote) {
+  const fees = remote && remote.fees;
+  if (!Array.isArray(fees) || fees.length !== 4) return null;
+  const amounts = Array.from(fees);
+  if (!amounts.every((amount) => Number.isSafeInteger(amount) && amount > 0)) return null;
+  return { fees: amounts };
+}
+
 function fetchContent() {
   if (fetching) return fetching;
   const app = getApp();
@@ -554,6 +562,7 @@ function fetchContent() {
             destinationCategories: adaptDestinationCategories(res.data.destinationCategories),
             heritageGuideBanners: adaptHeritageGuideBanners(res.data.heritageGuideBanners),
             miniprogramServiceEntries: adaptMiniProgramServiceEntries(res.data.miniprogramServiceEntries),
+            serviceFlow: adaptServiceFlow(res.data.serviceFlow),
             vehicleService: adaptVehicleService(res.data.vehicleService),
             attractionDetailPage: res.data.attractionDetailPage && typeof res.data.attractionDetailPage === 'object' ? res.data.attractionDetailPage : null,
             home: adaptHome(res.data.home)

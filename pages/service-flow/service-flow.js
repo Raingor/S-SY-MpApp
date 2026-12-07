@@ -1,5 +1,6 @@
 // 定制旅行服务流程页：按 BlueSeacoast 服务流程图呈现三泳道流程；CTA 跳转定制留资表单。
 const i18n = require('../../utils/i18n');
+const content = require('../../data/content');
 const { buildShareCard } = require('../../utils/share');
 const { goBack } = require('../../utils/navigation');
 const app = getApp();
@@ -23,11 +24,20 @@ Page({
 
   onShow() {
     this.applyLocale();
+    content.loadContent((data) => {
+      this._serviceFees = data && data.serviceFlow && data.serviceFlow.fees;
+      this.applyLocale();
+    }, true);
   },
 
   applyLocale() {
     const locale = i18n.getLocale();
-    const flow = i18n.getMessages(locale).serviceFlow;
+    const copy = i18n.getMessages(locale).serviceFlow;
+    const fees = this._serviceFees;
+    const flow = {
+      ...copy,
+      feeList: copy.feeList.map(([label, amount], index) => [label, fees ? '¥' + fees[index] : amount])
+    };
     // 8 步骤按流程图责任线归属泳道（'you'/'crew'/'greece'），再按 3/3/2 分入三阶段。
     const laneByKind = { you: flow.laneYou, crew: flow.laneCrew, greece: flow.laneGreece };
     const stages = [flow.stage1, flow.stage2, flow.stage3];

@@ -76,7 +76,7 @@ page { background: #0C1B33; }
 .fee-grid { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 22rpx; }
 .fee-cell { flex: 1 1 40%; display: flex; align-items: baseline; justify-content: space-between; padding: 18rpx 22rpx; border-radius: 14rpx; background: rgba(77, 143, 209, 0.08); border: 1rpx solid rgba(122, 150, 186, 0.14); }
 .fee-days { color: #9DAEC7; font-size: 23rpx; }
-.fee-amount { color: #F0F4FA; font-size: 30rpx; font-weight: 600; }
+.fee-amount { color: #D8C396; font-size: 30rpx; font-weight: 600; }
 
 /* ===== 品牌 ===== */
 .brand { margin-top: 56rpx; text-align: center; }

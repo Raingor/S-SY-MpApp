@@ -27,9 +27,10 @@ assert.match(read('pages/service-flow/service-flow.wxml'), /bindtap="onStartCust
 assert.doesNotMatch(flowSource, /https?:\/\//, 'flow page has no external links');
 
 // ---- 运行时：i18n 三语 + 步骤分组 ----
+let currentLocale = 'zh-CN';
 const i18nModule = { exports: {} };
 vm.runInNewContext(read('utils/i18n.js'), {
-  wx: { getStorageSync: () => '', setStorageSync() {}, removeStorageSync() {} },
+  wx: { getStorageSync: () => currentLocale, setStorageSync(value, locale) { currentLocale = locale; }, removeStorageSync() {} },
   getApp: () => ({ globalData: {} }),
   module: i18nModule, exports: i18nModule.exports,
   console, setTimeout() { return 0; }, clearTimeout() {}
@@ -41,7 +42,7 @@ for (const locale of ['zh-CN', 'zh-TW', 'en']) {
   assert.ok(flow, locale + ' serviceFlow copy exists');
   assert.equal(flow.steps.length, 8, locale + ': eight flow steps');
   assert.equal(flow.feeList.length, 4, locale + ': four planner fee tiers');
-  assert.deepEqual(Array.from(flow.feeList, (fee) => fee[1]), ['¥188', '¥288', '¥388', '¥488'], locale + ': planner fees match the service chart');
+  assert.deepEqual(Array.from(flow.feeList, (fee) => fee[1]), ['¥388', '¥588', '¥788', '¥1168'], locale + ': bundled planner fees remain the offline defaults');
   assert.ok(flow.cta && flow.ctaHint && flow.laneYou && flow.laneCrew && flow.laneGreece, locale + ': CTA and lane copy present');
   assert.match(flow.title, /定制旅行服务流程|定製旅行服務流程|service flow/i);
   // 分组语义：1-3 沟通规划、4-6 确认付款、7-8 行前与行程
@@ -51,12 +52,34 @@ for (const locale of ['zh-CN', 'zh-TW', 'en']) {
 assert.match(i18n.getMessages('zh-CN').serviceFlow.steps[3].desc, /50%/, 'payment rule preserved');
 assert.match(i18n.getMessages('zh-CN').serviceFlow.steps[4].desc, /护照首页/, 'lock-file list preserved');
 
+// 加载真实内容适配器，HTTP 回包与离线失败由测试驱动，不请求线上服务。
+let pendingRequest;
+const contentModules = new Map();
+const contentWx = {
+  getStorageSync: () => '',
+  request(options) { pendingRequest = options; },
+  showToast() {}, showModal() {}
+};
+function loadContentModule(filename) {
+  const resolved = require.resolve(filename);
+  if (contentModules.has(resolved)) return contentModules.get(resolved).exports;
+  const module = { exports: {} };
+  contentModules.set(resolved, module);
+  vm.runInNewContext(fs.readFileSync(resolved, 'utf8'), {
+    module, exports: module.exports, console,
+    wx: contentWx, getApp: () => ({ globalData: {} }),
+    require: (id) => loadContentModule(path.resolve(path.dirname(resolved), id))
+  }, { filename: resolved });
+  return module.exports;
+}
+const content = loadContentModule(path.join(ROOT, 'data/content.js'));
+
 // ---- 页面逻辑：分组渲染 + CTA 行为 ----
 let pageConfig;
 vm.runInNewContext(flowSource, {
   wx: { getWindowInfo: () => ({ statusBarHeight: 24 }), switchTab(options) { pageConfig._switched = options.url; } },
   getApp: () => ({ globalData: {} }),
-  require: (id) => ({ '../../utils/i18n': i18n, '../../utils/share': { buildShareCard: () => ({}) }, '../../utils/navigation': { goBack: () => { pageConfig._back = true; } } }[id]),
+  require: (id) => ({ '../../utils/i18n': i18n, '../../data/content': content, '../../utils/share': { buildShareCard: () => ({}) }, '../../utils/navigation': { goBack: () => { pageConfig._back = true; } } }[id]),
   Page(config) { pageConfig = config; }
 }, { filename: 'pages/service-flow/service-flow.js' });
 const page = {
@@ -83,4 +106,45 @@ assert.match(read('pages/service-flow/service-flow.wxml'), /BLUE SEACOAST/, 'bra
 assert.match(read('pages/service-flow/service-flow.wxml'), /只为一生美好回忆/, 'brand slogan present');
 assert.match(flowCss, /\.cta\b[\s\S]*?switchTab|\.cta\s*\{/, 'CTA styled as the page button');
 
-console.log('PASS: service flow page registered, homepage routes through it, CTA switchTabs to the customize form, tri-lingual 8-step/fee/brand content renders in 3-3-2 stages');
+assert.match(flowCss, /\.fee-amount\s*\{[^}]*color:\s*#D8C396\b/, 'planner fee amounts use the original gold');
+assert.match(read('pages/service-flow/service-flow.wxml'), /wx:for="\{\{flow\.feeList\}\}"[^]*?\{\{fee\[1\]\}\}/, 'markup renders the adapted fee list');
+
+const baseContract = { cities: [], attractions: [], sampleItineraries: [], routes: [], destinations: [] };
+const amounts = () => Array.from(page.data.flow.feeList, (fee) => fee[1]);
+const defaults = ['¥388', '¥588', '¥788', '¥1168'];
+async function showFees(serviceFlow, offline = false) {
+  pendingRequest = null;
+  page.onShow();
+  assert.ok(pendingRequest, 'showing the page refreshes content through the shared adapter');
+  if (offline) pendingRequest.fail({ errMsg: 'request:fail offline' });
+  else pendingRequest.success({ statusCode: 200, data: { ...baseContract, serviceFlow } });
+  await new Promise(setImmediate);
+  assert.ok(amounts().every((amount) => /^¥\d+$/.test(amount)), 'fees never render blank, undefined or NaN');
+}
+
+async function testRemoteFees() {
+  assert.deepEqual(amounts(), defaults, 'first render has bundled fees while the request is pending');
+  await showFees({ fees: [388, 588, 788, 1168] });
+  assert.deepEqual(amounts(), defaults, 'published backend tiers render as four yuan amounts');
+  for (const locale of ['zh-CN', 'zh-TW', 'en']) {
+    currentLocale = locale;
+    await showFees({ fees: [401, 602, 803, 1204] });
+    assert.deepEqual(amounts(), ['¥401', '¥602', '¥803', '¥1204'], locale + ': backend fees override bundled defaults');
+    const copy = i18n.getMessages(locale).serviceFlow;
+    assert.deepEqual(Array.from(page.data.flow.feeList, (fee) => fee[0]), Array.from(copy.feeList, (fee) => fee[0]), locale + ': tier labels stay localized');
+    assert.deepEqual(Array.from(copy.feeList, (fee) => fee[1]), defaults, locale + ': remote values never mutate bundled defaults');
+    for (const fees of [[], [1, 2, 3], [1, 2, 3, 4, 5], '388,588,788,1168', ['388', '588', '788', '1168'], [0, 2, 3, 4], [-1, 2, 3, 4], [1.5, 2, 3, 4], [NaN, 2, 3, 4], [Infinity, 2, 3, 4], new Array(4)]) {
+      await showFees({ fees });
+      assert.deepEqual(amounts(), defaults, locale + ': malformed fees fall back to all four defaults');
+    }
+    await showFees(undefined);
+    assert.deepEqual(amounts(), defaults, locale + ': missing serviceFlow falls back');
+    await showFees({});
+    assert.deepEqual(amounts(), defaults, locale + ': missing fees falls back');
+    await showFees({ fees: [401, 602, 803, 1204] });
+    await showFees(undefined, true);
+    assert.deepEqual(amounts(), defaults, locale + ': offline refresh resets prior remote prices to bundled defaults');
+  }
+  console.log('PASS: service flow routing, 3-3-2 stages, localized labels, backend fee priority, invalid/offline defaults and gold amounts');
+}
+testRemoteFees().catch((error) => { console.error(error); process.exitCode = 1; });
