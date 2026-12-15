@@ -50,11 +50,15 @@
     <!-- 出行人数 -->
     <view class="field">
       <view class="field-label">{{i18n.forms.travelers}}</view>
-      <picker range="{{peopleOptions}}" bindchange="onPickerChange" data-field="people" data-options="peopleOptions">
-        <view class="field-input {{form.people ? '' : 'ph'}}">
-          {{form.people || i18n.forms.chooseTravelers}}<text class="arrow">›</text>
-        </view>
-      </picker>
+      <input
+        class="field-input"
+        type="text"
+        placeholder="{{i18n.forms.travelersPlaceholder}}"
+        placeholder-class="ph"
+        value="{{form.people}}"
+        data-field="people"
+        bindinput="onInput"
+      />
     </view>
 
     <!-- 儿童年龄 -->

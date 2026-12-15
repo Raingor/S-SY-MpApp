@@ -23,16 +23,14 @@ function formOptions(locale) {
   if (locale === 'en') return {
     days: ['3–4 days', '5–6 days', '7–9 days', '10+ days'],
     budget: ['Under ¥15k', '¥15k–25k', '¥25k–40k', 'Over ¥40k'],
-    people: ['1 person', '2 people', '3–5 people', '6+ people'],
     carDistance: ['Any distance', 'Up to 2 hours/day', 'Up to 4 hours/day', 'Up to 6 hours/day']
   };
   if (locale === 'zh-TW') return {
     days: ['3-4天', '5-6天', '7-9天', '10天以上'],
     budget: ['1.5萬以內', '1.5-2.5萬', '2.5-4萬', '4萬以上'],
-    people: ['1人', '2人', '3-5人', '6人以上'],
     carDistance: ['不限車程', '單日不超過2小時', '單日不超過4小時', '單日不超過6小時']
   };
-  return { days: ['3-4天', '5-6天', '7-9天', '10天以上'], budget: ['1.5萬以內', '1.5-2.5萬', '2.5-4萬', '4萬以上'], people: ['1人', '2人', '3-5人', '6人以上'], carDistance: ['不限車程', '單日不超過2小時', '單日不超過4小時', '單日不超過6小時'] };
+  return { days: ['3-4天', '5-6天', '7-9天', '10天以上'], budget: ['1.5萬以內', '1.5-2.5萬', '2.5-4萬', '4萬以上'], carDistance: ['不限車程', '單日不超過2小時', '單日不超過4小時', '單日不超過6小時'] };
 }
 
 Page({
@@ -57,7 +55,6 @@ Page({
     leadType: 'customization',
     daysOptions: ['3-4天', '5-6天', '7-9天', '10天以上'],
     budgetOptions: ['1.5万以内', '1.5-2.5万', '2.5-4万', '4万以上'],
-    peopleOptions: ['1人', '2人', '3-5人', '6人以上'],
     carDistanceOptions: ['不限车程', '单日不超过2小时', '单日不超过4小时', '单日不超过6小时'],
     submitting: false,
     consultant: {
@@ -117,7 +114,6 @@ Page({
       themeCategories: buildThemeCategories(locale, this.data.form.themes),
       daysOptions: options.days,
       budgetOptions: options.budget,
-      peopleOptions: options.people,
       carDistanceOptions: options.carDistance,
       consultant: { ...this.data.consultant, title: locale === 'en' ? 'Greece Trip Planner' : (locale === 'zh-TW' ? '希臘行程規劃師' : '希腊行程规划师'), slogan: copy.commonSlogan }
     });
@@ -134,7 +130,7 @@ Page({
   },
 
   onPickerChange(e) {
-    const field = e.currentTarget.dataset.field;   // days / people / budget
+    const field = e.currentTarget.dataset.field;   // days / budget / carDistance
     const options = e.currentTarget.dataset.options; // 选项数组名
     const idx = Number(e.detail.value);
     this.setData({ [`form.${field}`]: this.data[options][idx] });
@@ -159,6 +155,7 @@ Page({
     const copy = this.data.i18n;
     const { form } = this.data;
     const destination = form.destination.trim();
+    const people = form.people.trim();
     const phone = form.phone.trim();
     if (!destination) return wx.showToast({ title: copy.validation.destination, icon: 'none' });
     if (!phone) return wx.showToast({ title: copy.validation.phone, icon: 'none' });
@@ -183,8 +180,8 @@ Page({
       destination,
       bookingDate: form.date,
       duration: form.days,
-      travelers: form.people,
-      people: form.people,
+      travelers: people,
+      people,
       childAge: form.childAge.trim(),
       carDistance: form.carDistance,
       themes: form.themes,
