@@ -42,7 +42,7 @@ for (const locale of ['zh-CN', 'zh-TW', 'en']) {
   assert.ok(flow, locale + ' serviceFlow copy exists');
   assert.equal(flow.steps.length, 8, locale + ': eight flow steps');
   assert.equal(flow.feeList.length, 4, locale + ': four planner fee tiers');
-  assert.deepEqual(Array.from(flow.feeList, (fee) => fee[1]), ['¥388', '¥588', '¥788', '¥1168'], locale + ': bundled planner fees remain the offline defaults');
+  assert.deepEqual(Array.from(flow.feeList, (fee) => fee[1]), ['¥168', '¥368', '¥568', '¥668'], locale + ': bundled planner fees remain offline fallbacks, not payment authority');
   assert.ok(flow.cta && flow.ctaHint && flow.laneYou && flow.laneCrew && flow.laneGreece, locale + ': CTA and lane copy present');
   assert.match(flow.title, /定制旅行服务流程|定製旅行服務流程|service flow/i);
   // 分组语义：1-3 沟通规划、4-6 确认付款、7-8 行前与行程
@@ -111,7 +111,7 @@ assert.match(read('pages/service-flow/service-flow.wxml'), /wx:for="\{\{flow\.fe
 
 const baseContract = { cities: [], attractions: [], sampleItineraries: [], routes: [], destinations: [] };
 const amounts = () => Array.from(page.data.flow.feeList, (fee) => fee[1]);
-const defaults = ['¥388', '¥588', '¥788', '¥1168'];
+const defaults = ['¥168', '¥368', '¥568', '¥668'];
 async function showFees(serviceFlow, offline = false) {
   pendingRequest = null;
   page.onShow();
@@ -124,8 +124,8 @@ async function showFees(serviceFlow, offline = false) {
 
 async function testRemoteFees() {
   assert.deepEqual(amounts(), defaults, 'first render has bundled fees while the request is pending');
-  await showFees({ fees: [388, 588, 788, 1168] });
-  assert.deepEqual(amounts(), defaults, 'published backend tiers render as four yuan amounts');
+  await showFees({ fees: [168, 368, 568, 668] });
+  assert.deepEqual(amounts(), defaults, 'confirmed planner tiers render from the backend response');
   for (const locale of ['zh-CN', 'zh-TW', 'en']) {
     currentLocale = locale;
     await showFees({ fees: [401, 602, 803, 1204] });
