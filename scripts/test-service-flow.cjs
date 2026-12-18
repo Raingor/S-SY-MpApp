@@ -24,6 +24,8 @@ const flowSource = read('pages/service-flow/service-flow.js');
 assert.match(flowSource, /wx\.switchTab\(\{\s*url:\s*'\/pages\/customize\/customize'\s*\}\)/, 'CTA reaches the tabBar lead form via switchTab');
 assert.doesNotMatch(flowSource, /navigateTo\(\{[^}]*customize/, 'CTA must not use navigateTo for a tab page');
 assert.match(read('pages/service-flow/service-flow.wxml'), /bindtap="onStartCustomize"/, 'CTA button is wired in markup');
+assert.match(read('pages/service-flow/service-flow.wxml'), /bindtap="onFeeTap"/, 'planner fee cells are wired to the detail page');
+assert.match(read('pages/service-flow/service-flow.wxml'), /data-index="\{\{index\}\}"/, 'planner fee cells pass their tier index');
 assert.doesNotMatch(flowSource, /https?:\/\//, 'flow page has no external links');
 
 // ---- 运行时：i18n 三语 + 步骤分组 ----
@@ -77,7 +79,11 @@ const content = loadContentModule(path.join(ROOT, 'data/content.js'));
 // ---- 页面逻辑：分组渲染 + CTA 行为 ----
 let pageConfig;
 vm.runInNewContext(flowSource, {
-  wx: { getWindowInfo: () => ({ statusBarHeight: 24 }), switchTab(options) { pageConfig._switched = options.url; } },
+  wx: {
+    getWindowInfo: () => ({ statusBarHeight: 24 }),
+    switchTab(options) { pageConfig._switched = options.url; },
+    navigateTo(options) { pageConfig._navigated = options.url; }
+  },
   getApp: () => ({ globalData: {} }),
   require: (id) => ({ '../../utils/i18n': i18n, '../../data/content': content, '../../utils/share': { buildShareCard: () => ({}) }, '../../utils/navigation': { goBack: () => { pageConfig._back = true; } } }[id]),
   Page(config) { pageConfig = config; }
@@ -93,6 +99,10 @@ assert.equal(grouped.length, 3);
 assert.deepEqual(Array.from(grouped, (s) => s.steps.length), [3, 3, 2], 'steps group into 3/3/2 stages');
 assert.equal(grouped[0].steps[0].title, i18n.getMessages('zh-CN').serviceFlow.steps[0].title);
 assert.ok(grouped.every((stage) => stage.steps.every((step) => step.lane && step.index)), 'each step carries lane and number');
+page.onFeeTap({ currentTarget: { dataset: { index: '2' } } });
+assert.equal(pageConfig._navigated, '/pages/planner-fee/detail?index=2', 'tier click opens its matching detail page');
+page.onFeeTap({ currentTarget: { dataset: { index: '9' } } });
+assert.equal(pageConfig._navigated, '/pages/planner-fee/detail?index=2', 'invalid tier indices are ignored');
 page.onBack();
 assert.equal(pageConfig._back, true, 'back button uses the shared goBack helper');
 page.onStartCustomize();

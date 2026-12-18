@@ -1,10 +1,10 @@
 // 行程数据库
 // custom    = 提交需求表后单独发送给客户的定制行程链接（详细版，参数对齐定制旅程表）
 //
-// schedule 服务标记字段 services 对应：接送/陪同/讲解/酒店/门票/机票/船票（★）
+// schedule 服务标记字段 services 对应：接送/包车/陪同/讲解/酒店/门票/机票/船票/餐厅（★）
 // attractions = 行程条目关联的景点 id（见 data/attractions.js），可点击跳转景点详情
 
-const SERVICE_KEYS = ['接送', '陪同', '讲解', '酒店', '门票', '机票', '船票'];
+const SERVICE_KEYS = ['接送', '包车', '陪同', '讲解', '酒店', '门票', '机票', '船票', '餐厅'];
 
 // 参考行程（镜像，与后端 sampleItineraries 对齐：6 条 sample-* id 体系）
 // 数据源：S-SY-Website/data/site-data.json（commit 164d1ec），本地图片映射为小程序素材

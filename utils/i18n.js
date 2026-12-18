@@ -418,6 +418,17 @@ Object.assign(messages['zh-CN'], { serviceFlow: {
   ],
   feeTitle: '旅行规划师服务费', feeNote: '不退、可扣减总服务费',
   feeList: [['1 天', '¥168'], ['2-5 天', '¥368'], ['6-9 天', '¥568'], ['10 天以上', '¥668']],
+  feeDetail: {
+    eyebrow: 'PLANNER SERVICE', title: '旅行规划师服务定金', intro: '按计划出行天数选择对应档位，支付此定金后开始旅行规划师服务。',
+    selected: '所选服务档位', amount: '定金金额', orderTitle: '服务端订单信息', orderIdLabel: '订单号', orderTierLabel: '关联档位', orderQuoteLabel: '报价版本', orderAmountLabel: '服务端订单金额', orderStatusLabel: '订单状态', paymentRecordTitle: '服务端支付记录', paymentTransactionLabel: '微信支付单号', paymentAmountLabel: '实际支付金额', paymentTimeLabel: '确认时间', paymentRecordSuccess: '服务端已确认', purposeTitle: '定金用途', purpose: '用于启动旅行规划师服务；服务端确认支付成功后开始服务。', rulesTitle: '费用说明',
+    depositEmphasis: '此金额为服务定金，不是总服务费。', ruleNonRefundable: '定金不可退。', ruleCredit: '支付成功并经服务端确认后，定金全额抵扣后续总服务费。', ruleStarts: '服务端确认支付成功后开始服务。',
+    pay: '支付定金', unavailable: '当前暂不可收款。', quoteMismatch: '页面报价与支付报价不一致，请稍后重试。', confirmTitle: '确认定金金额', confirmText: '本次定金金额为', resumeTitle: '继续核对这笔定金订单', resumeText: '将沿用原付款意图和同一笔订单，不会自动创建新订单。订单金额为', confirmPay: '确认支付', cancel: '再看看', followUp: '联系顾问跟进', processing: '正在核对订单…',
+    quoteChangedTitle: '定金金额已更新', quoteChangedText: '请核对最新定金金额并重新确认：', unresolved: '已有一笔定金订单待确认，请稍后查看订单状态。',
+    pendingCheck: '正在核对支付状态；请勿重复发起付款。', cashierDisabled: '支付环境校验未通过，本次未调起微信支付。',
+    loginRequired: '请先登录后继续。', phoneRequired: '请先完成手机号绑定后继续。', paidToast: '支付已确认，请通过下方入口人工跟进服务。',
+    serviceStatusLabel: '服务状态', fulfillmentStatusLabel: '人工跟进', offsetStatusLabel: '抵扣状态', statusUnknown: '待服务端更新',
+    statuses: { service: { not_started: '尚未开始', ready: '已就绪', in_progress: '进行中', delivered: '已完成' }, fulfillment: { not_started: '待跟进', queued: '已排队', in_progress: '跟进中', delivered: '已完成', blocked: '待处理' }, offset: { not_applied: '尚未抵扣', available: '待后续服务费抵扣', applied: '已抵扣' } }
+  },
   cta: '开始定制我的行程', ctaHint: '填写需求表，顾问 24 小时内回复方案'
 } });
 Object.assign(messages['zh-TW'], { serviceFlow: {
@@ -437,6 +448,17 @@ Object.assign(messages['zh-TW'], { serviceFlow: {
   ],
   feeTitle: '旅行規劃師服務費', feeNote: '不退、可扣減總服務費',
   feeList: [['1 天', '¥168'], ['2-5 天', '¥368'], ['6-9 天', '¥568'], ['10 天以上', '¥668']],
+  feeDetail: {
+    eyebrow: 'PLANNER SERVICE', title: '旅行規劃師服務定金', intro: '請依計畫出行天數選擇對應檔位，付款此定金後開始旅行規劃師服務。',
+    selected: '所選服務檔位', amount: '定金金額', orderTitle: '服務端訂單資訊', orderIdLabel: '訂單號', orderTierLabel: '關聯檔位', orderQuoteLabel: '報價版本', orderAmountLabel: '服務端訂單金額', orderStatusLabel: '訂單狀態', paymentRecordTitle: '服務端付款記錄', paymentTransactionLabel: '微信付款單號', paymentAmountLabel: '實際付款金額', paymentTimeLabel: '確認時間', paymentRecordSuccess: '服務端已確認', purposeTitle: '定金用途', purpose: '用於啟動旅行規劃師服務；服務端確認付款成功後開始服務。', rulesTitle: '費用說明',
+    depositEmphasis: '此金額為服務定金，不是總服務費。', ruleNonRefundable: '定金不可退。', ruleCredit: '付款成功並經服務端確認後，定金全額抵扣後續總服務費。', ruleStarts: '服務端確認付款成功後開始服務。',
+    pay: '支付定金', unavailable: '目前暫不可收款。', quoteMismatch: '頁面報價與付款報價不一致，請稍後重試。', confirmTitle: '確認定金金額', confirmText: '本次定金金額為', resumeTitle: '繼續核對這筆定金訂單', resumeText: '將沿用原付款意圖和同一筆訂單，不會自動建立新訂單。訂單金額為', confirmPay: '確認支付', cancel: '再看看', followUp: '聯絡顧問跟進', processing: '正在核對訂單…',
+    quoteChangedTitle: '定金金額已更新', quoteChangedText: '請核對最新定金金額並重新確認：', unresolved: '已有一筆定金訂單待確認，請稍後查看訂單狀態。',
+    pendingCheck: '正在核對付款狀態；請勿重複發起付款。', cashierDisabled: '支付環境校驗未通過，本次未調起微信支付。',
+    loginRequired: '請先登入後繼續。', phoneRequired: '請先完成手機號碼綁定後繼續。', paidToast: '付款已確認，請透過下方入口人工跟進服務。',
+    serviceStatusLabel: '服務狀態', fulfillmentStatusLabel: '人工跟進', offsetStatusLabel: '抵扣狀態', statusUnknown: '待服務端更新',
+    statuses: { service: { not_started: '尚未開始', ready: '已就緒', in_progress: '進行中', delivered: '已完成' }, fulfillment: { not_started: '待跟進', queued: '已排隊', in_progress: '跟進中', delivered: '已完成', blocked: '待處理' }, offset: { not_applied: '尚未抵扣', available: '待後續服務費抵扣', applied: '已抵扣' } }
+  },
   cta: '開始定製我的行程', ctaHint: '填寫需求表，顧問 24 小時內回覆方案'
 } });
 Object.assign(messages.en, { serviceFlow: {
@@ -456,6 +478,17 @@ Object.assign(messages.en, { serviceFlow: {
   ],
   feeTitle: 'Trip planner service fee', feeNote: 'Non-refundable; deductible from the total service fee',
   feeList: [['1 day', '¥168'], ['2-5 days', '¥368'], ['6-9 days', '¥568'], ['10+ days', '¥668']],
+  feeDetail: {
+    eyebrow: 'PLANNER SERVICE', title: 'Trip planner service deposit', intro: 'Choose the tier for your planned trip length. Service starts after the server verifies successful payment.',
+    selected: 'Selected service tier', amount: 'Deposit amount', orderTitle: 'Server order details', orderIdLabel: 'Order ID', orderTierLabel: 'Linked tier', orderQuoteLabel: 'Quote version', orderAmountLabel: 'Server order amount', orderStatusLabel: 'Order status', paymentRecordTitle: 'Server payment record', paymentTransactionLabel: 'WeChat transaction ID', paymentAmountLabel: 'Paid amount', paymentTimeLabel: 'Verified at', paymentRecordSuccess: 'Verified by server', purposeTitle: 'Purpose of the deposit', purpose: 'It starts the trip planner service; service begins after the server verifies successful payment.', rulesTitle: 'Fee details',
+    depositEmphasis: 'This is a service deposit, not the total service fee.', ruleNonRefundable: 'The deposit is non-refundable.', ruleCredit: 'After the server verifies payment, the full deposit is credited toward the total service fee.', ruleStarts: 'Service starts after the server verifies successful payment.',
+    pay: 'Pay deposit', unavailable: 'Payment is temporarily unavailable.', quoteMismatch: 'The displayed amount and payment quote do not match. Please try again later.', confirmTitle: 'Confirm deposit amount', confirmText: 'The deposit amount is', resumeTitle: 'Resume this deposit order', resumeText: 'Continue with the same saved payment intent and order; no replacement order will be created. Order amount:', confirmPay: 'Confirm payment', cancel: 'Review again', followUp: 'Contact consultant', processing: 'Checking order…',
+    quoteChangedTitle: 'Deposit amount updated', quoteChangedText: 'Review and reconfirm the latest deposit amount:', unresolved: 'A deposit order is awaiting confirmation. Check its status before continuing.',
+    pendingCheck: 'Checking payment status. Do not start another payment.', cashierDisabled: 'Payment setup could not be verified, so WeChat Pay was not opened.',
+    loginRequired: 'Please sign in to continue.', phoneRequired: 'Please bind a phone number to continue.', paidToast: 'Payment is verified. Use the entry below for manual service follow-up.',
+    serviceStatusLabel: 'Service status', fulfillmentStatusLabel: 'Human follow-up', offsetStatusLabel: 'Fee offset', statusUnknown: 'Awaiting server update',
+    statuses: { service: { not_started: 'Not started', ready: 'Ready', in_progress: 'In progress', delivered: 'Delivered' }, fulfillment: { not_started: 'Awaiting follow-up', queued: 'Queued', in_progress: 'In progress', delivered: 'Completed', blocked: 'Needs attention' }, offset: { not_applied: 'Not applied', available: 'Available for later service-fee credit', applied: 'Applied' } }
+  },
   cta: 'Start planning my trip', ctaHint: 'Send the request form; a consultant replies within 24 hours'
 } });
 

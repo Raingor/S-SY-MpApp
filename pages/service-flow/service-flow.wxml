@@ -58,7 +58,7 @@
       <view class="fee-note">{{flow.feeNote}}</view>
     </view>
     <view class="fee-grid">
-      <view class="fee-cell" wx:for="{{flow.feeList}}" wx:key="*this" wx:for-item="fee">
+      <view class="fee-cell" wx:for="{{flow.feeList}}" wx:key="*this" wx:for-item="fee" data-index="{{index}}" bindtap="onFeeTap" hover-class="fee-cell-hover" aria-label="{{fee[0]}} {{fee[1]}}">
         <view class="fee-days">{{fee[0]}}</view>
         <view class="fee-amount serif">{{fee[1]}}</view>
       </view>

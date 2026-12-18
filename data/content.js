@@ -530,7 +530,17 @@ function adaptServiceFlow(remote) {
   if (!Array.isArray(fees) || fees.length !== 4) return null;
   const amounts = Array.from(fees);
   if (!amounts.every((amount) => Number.isSafeInteger(amount) && amount > 0)) return null;
-  return { fees: amounts };
+  const tiers = Array.isArray(remote && remote.plannerDepositTiers) && remote.plannerDepositTiers.length === 4
+    ? remote.plannerDepositTiers.map((tier) => {
+      if (!tier || typeof tier !== 'object') return null;
+      const copy = {};
+      ['id', 'label', 'title', 'intro', 'purposeTitle', 'purpose'].forEach((field) => {
+        if (typeof tier[field] === 'string' && tier[field].trim()) copy[field] = tier[field].trim();
+      });
+      return copy;
+    })
+    : null;
+  return { fees: amounts, plannerDepositTiers: tiers };
 }
 
 function fetchContent() {

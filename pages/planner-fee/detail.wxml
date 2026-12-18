@@ -1,0 +1,69 @@
+<view class="fee-page">
+  <view class="hero">
+    <view style="height: {{statusBarHeight}}px;"></view>
+    <view class="nav-row">
+      <view class="sy-back-button" bindtap="onBack" hover-class="sy-back-button-hover" aria-label="{{i18n.back}}"><view class="sy-back-chevron"></view></view>
+      <text class="nav-caption">{{detail.eyebrow}}</text>
+    </view>
+    <view class="hero-copy">
+      <text class="hero-kicker">01 / PLANNER</text>
+      <view class="hero-title serif">{{detail.title}}</view>
+      <view class="hero-intro">{{detail.intro}}</view>
+      <view class="deposit-emphasis">{{detail.depositEmphasis}}</view>
+    </view>
+    <view class="hero-orbit" aria-hidden="true"><view class="orbit-core"></view></view>
+  </view>
+
+  <view class="content">
+    <view class="tier-card">
+      <view class="tier-caption">{{detail.selected}}</view>
+      <view class="tier-main"><text class="tier-days serif">{{tier.days}}</text><text class="tier-arrow">/</text><text class="tier-amount serif">{{tier.amount}}</text></view>
+      <view class="tier-amount-label">{{detail.amount}}</view>
+      <view wx:if="{{detail.tierIntro}}" class="tier-intro">{{detail.tierIntro}}</view>
+    </view>
+
+    <view wx:if="{{order}}" class="order-card">
+      <view class="order-card-title">{{detail.orderTitle}}</view>
+      <view class="order-card-row">{{detail.orderIdLabel}}：{{order.id}}</view>
+      <view class="order-card-row">{{detail.orderTierLabel}}：{{order.tierId}}</view>
+      <view class="order-card-row">{{detail.orderQuoteLabel}}：{{order.quoteVersion}}</view>
+      <view class="order-card-row">{{detail.orderAmountLabel}}：{{orderAmountText}} {{order.currency}}</view>
+      <view class="order-card-row">{{detail.orderStatusLabel}}：{{order.status}}</view>
+    </view>
+
+      <view wx:if="{{order && order.paymentRecord}}" class="order-card">
+      <view class="order-card-title">{{detail.paymentRecordTitle}}</view>
+      <view class="order-card-row">{{detail.paymentTransactionLabel}}：{{order.paymentRecord.transactionId}}</view>
+      <view class="order-card-row">{{detail.paymentAmountLabel}}：{{orderAmountText}} {{order.paymentRecord.currency}}</view>
+      <view class="order-card-row">{{detail.orderTierLabel}}：{{order.paymentRecord.tierId}}</view>
+      <view class="order-card-row">{{detail.orderStatusLabel}}：{{order.paymentRecord.status === 'success' ? detail.paymentRecordSuccess : order.paymentRecord.status}}</view>
+      <view class="order-card-row">{{detail.paymentTimeLabel}}：{{order.paymentRecord.paidAt}}</view>
+    </view>
+
+    <view class="purpose-card">
+      <view class="section-kicker">{{detail.purposeTitle}}</view>
+      <view class="purpose-copy">{{detail.purpose}}</view>
+    </view>
+
+    <view class="rules-heading"><text class="rules-number">A</text><text class="rules-title serif">{{detail.rulesTitle}}</text></view>
+    <view class="rule-list">
+      <view class="rule-row"><view class="rule-mark">01</view><text class="rule-copy">{{detail.ruleNonRefundable}}</text></view>
+      <view class="rule-row"><view class="rule-mark">02</view><text class="rule-copy">{{detail.ruleCredit}}</text></view>
+      <view class="rule-row"><view class="rule-mark">03</view><text class="rule-copy">{{detail.ruleStarts}}</text></view>
+    </view>
+
+    <view wx:if="{{order && order.status === 'paid'}}" class="paid-status">
+      <view>{{detail.paidToast}}</view>
+      <view class="paid-meta">{{detail.serviceStatusLabel}}：{{serviceStatusText}}</view>
+      <view class="paid-meta">{{detail.fulfillmentStatusLabel}}：{{fulfillmentStatusText}}</view>
+      <view class="paid-meta">{{detail.offsetStatusLabel}}：{{offsetStatusText}}</view>
+    </view>
+  </view>
+
+  <view class="pay-dock">
+    <view class="pay-summary"><text>{{detail.amount}}</text><text class="pay-price serif">{{tier.amount}}</text></view>
+    <button class="pay-button" disabled="{{(!paymentEnabled && !(order && order.status === 'paid')) || paymentBusy}}" bindtap="onPayTap">{{order && order.status === 'paid' ? detail.followUp : (paymentBusy ? detail.processing : (paymentEnabled ? detail.pay : detail.unavailable))}}</button>
+    <view wx:if="{{paymentMessage}}" class="pay-footnote">{{paymentMessage}}</view>
+    <view wx:elif="{{!paymentEnabled && !(order && order.status === 'paid')}}" class="pay-footnote">{{detail.unavailable}}</view>
+  </view>
+</view>

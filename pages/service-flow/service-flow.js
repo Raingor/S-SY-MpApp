@@ -26,6 +26,7 @@ Page({
     this.applyLocale();
     content.loadContent((data) => {
       this._serviceFees = data && data.serviceFlow && data.serviceFlow.fees;
+      this._plannerDepositTiers = data && data.serviceFlow && data.serviceFlow.plannerDepositTiers;
       this.applyLocale();
     }, true);
   },
@@ -36,7 +37,12 @@ Page({
     const fees = this._serviceFees;
     const flow = {
       ...copy,
-      feeList: copy.feeList.map(([label, amount], index) => [label, fees ? '¥' + fees[index] : amount])
+      feeList: copy.feeList.map(([label, amount], index) => {
+        const serverTier = Array.isArray(this._plannerDepositTiers) ? this._plannerDepositTiers[index] : null;
+        const displayLabel = locale === 'zh-CN' && serverTier && typeof serverTier.label === 'string' ? serverTier.label : label;
+        const serverAmount = Array.isArray(fees) && Number.isSafeInteger(fees[index]) && fees[index] > 0 ? fees[index] : null;
+        return [displayLabel, serverAmount != null ? '¥' + serverAmount : amount];
+      })
     };
     // 8 步骤按流程图责任线归属泳道（'you'/'crew'/'greece'），再按 3/3/2 分入三阶段。
     const laneByKind = { you: flow.laneYou, crew: flow.laneCrew, greece: flow.laneGreece };
@@ -51,6 +57,12 @@ Page({
   },
 
   onBack() { goBack(); },
+
+  onFeeTap(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (!Number.isInteger(index) || index < 0 || index > 3) return;
+    wx.navigateTo({ url: '/pages/planner-fee/detail?index=' + index });
+  },
 
   onStartCustomize() {
     // customize 是 tabBar 页：从非 tab 页跳转必须用 switchTab，navigateTo 会失败。

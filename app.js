@@ -39,6 +39,7 @@ App({
   },
   globalData: {
     apiBase: API_BASE,
+    plannerPaymentTestMode: false,
     auth: {
       accessToken: '',
       user: null
