@@ -62,7 +62,7 @@
 
   <view class="pay-dock">
     <view class="pay-summary"><text>{{detail.amount}}</text><text class="pay-price serif">{{tier.amount}}</text></view>
-    <button class="pay-button" disabled="{{(!paymentEnabled && !(order && order.status === 'paid')) || paymentBusy}}" bindtap="onPayTap">{{order && order.status === 'paid' ? detail.followUp : (paymentBusy ? detail.processing : (paymentEnabled ? detail.pay : detail.unavailable))}}</button>
+    <button class="pay-button {{((!paymentEnabled && !(order && order.status === 'paid')) || paymentBusy) ? 'is-disabled' : ''}}" disabled="{{(!paymentEnabled && !(order && order.status === 'paid')) || paymentBusy}}" bindtap="onPayTap">{{order && order.status === 'paid' ? detail.followUp : (paymentBusy ? detail.processing : (paymentEnabled ? detail.pay : detail.unavailable))}}</button>
     <view wx:if="{{paymentMessage}}" class="pay-footnote">{{paymentMessage}}</view>
     <view wx:elif="{{!paymentEnabled && !(order && order.status === 'paid')}}" class="pay-footnote">{{detail.unavailable}}</view>
   </view>

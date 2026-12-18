@@ -37,7 +37,7 @@ page { min-height: 100%; background: #f4f2ed; color: #18283b; }
 .pay-dock { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; padding: 18rpx 34rpx calc(28rpx + env(safe-area-inset-bottom)); border-top: 1rpx solid #e7e2d7; background: rgba(255, 254, 250, .97); box-shadow: 0 -8rpx 30rpx rgba(31, 42, 48, .06); }
 .pay-summary { display: flex; align-items: baseline; justify-content: space-between; color: #787d78; font-size: 20rpx; }
 .pay-price { color: #95743b; font-size: 32rpx; }
-.pay-button { display: flex; align-items: center; justify-content: center; width: 100%; height: 84rpx; margin-top: 15rpx; border: 1rpx solid #c9c5bb; border-radius: 12rpx; background: #d8d6d0 !important; color: #666a68 !important; font-size: 26rpx; font-weight: 500; opacity: 1 !important; white-space: nowrap; }
+.pay-button { display: flex; align-items: center; justify-content: center; width: 100%; height: 84rpx; margin-top: 15rpx; border: 1rpx solid #12263a; border-radius: 12rpx; background: #12263a !important; color: #f0d99f !important; font-size: 26rpx; font-weight: 600; letter-spacing: 1rpx; opacity: 1 !important; white-space: nowrap; } .pay-button.is-disabled[disabled] { border-color: #c9c5bb; background: #d8d6d0 !important; color: #666a68 !important; font-weight: 500; }
 .pay-button::after { border: none; }
 .pay-footnote { margin-top: 12rpx; color: #777b77; font-size: 20rpx; line-height: 1.5; text-align: center; }
 .paid-status { margin: 28rpx 0 0; padding: 18rpx 22rpx; border-left: 3rpx solid #668c63; background: #e8eee4; color: #35533a; font-size: 23rpx; line-height: 1.6; }
